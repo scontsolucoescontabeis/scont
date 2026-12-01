@@ -2,8 +2,10 @@ import { Plus, Trash2 } from "lucide-react";
 import { useStore } from "../store/useStore";
 import type { Funcao } from "../types";
 import { Campo } from "./ui";
+import { EquipeNominal } from "./EquipeNominal";
 
 const JORNADAS: { rotulo: string; horas: number }[] = [
+  { rotulo: "42h semanais", horas: 42 },
   { rotulo: "44h semanais", horas: 44 },
   { rotulo: "6x1 (44h)", horas: 44 },
   { rotulo: "40h semanais", horas: 40 },
@@ -15,6 +17,7 @@ const JORNADAS: { rotulo: string; horas: number }[] = [
 export function StepEquipe() {
   const funcoes = useStore((s) => s.funcoes);
   const set = useStore((s) => s.set);
+  const modoPortal = useStore((s) => s.portal) !== null;
 
   const atualizar = (id: string, p: Partial<Funcao>) =>
     set({
@@ -31,13 +34,33 @@ export function StepEquipe() {
           id: `fn-${Date.now()}`,
           nome: "Nova função",
           quantidade: 1,
-          jornadaContratual: "44h semanais",
-          horasSemanaisAtuais: 44,
+          jornadaContratual: "42h semanais",
+          horasSemanaisAtuais: 42,
         },
       ],
       escala: null,
       propostas: [],
     });
+
+  if (modoPortal) {
+    return (
+      <section className="space-y-4" aria-labelledby="t-equipe">
+        <div className="cartao space-y-2">
+          <h2 id="t-equipe" className="text-xl font-bold">
+            2. Sua equipe
+          </h2>
+          <p className="text-sm text-soft">
+            Esta é a equipe ativa cadastrada no RH. Todos começam com 42 horas
+            por semana e sem horário fixo (a ferramenta escolhe o horário);
+            ajuste a carga e o horário de cada pessoa ou desmarque quem não
+            deve entrar na escala. Sexo, estágio e idade vêm do cadastro do RH
+            e não são editáveis aqui.
+          </p>
+        </div>
+        <EquipeNominal />
+      </section>
+    );
+  }
 
   return (
     <section className="cartao space-y-4" aria-labelledby="t-equipe">

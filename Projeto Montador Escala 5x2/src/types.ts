@@ -23,6 +23,16 @@ export interface Funcionario {
   id: string
   nome: string
   funcaoId: string
+  /** Atributos da pessoa (equipe nominal); ausentes no modo avulso. */
+  sexo?: 'F' | 'M'
+  menor?: boolean
+  estagiario?: boolean
+  /** Vaga a contratar (não é uma pessoa da equipe atual): entra na proposta para cobrir a cobertura mínima. */
+  vaga?: boolean
+  /** Contrato em tempo parcial (CLT art. 58-A): horas por semana. Só nas vagas a contratar. */
+  horasSemanais?: number
+  /** Dias de trabalho por semana (tempo parcial); sem isso, 5. */
+  diasSemana?: number
 }
 
 export interface Escala {
@@ -77,6 +87,47 @@ export interface ResultadoConformidade {
   contagem: { vermelho: number; amarelo: number }
 }
 
+/** Horário de um dia da jornada informada pelo usuário (HH:mm). Intervalo opcional: sem ele, o mínimo legal. */
+export interface HorarioDiaPessoa {
+  entrada: string
+  saida: string
+  intervaloInicio?: string
+  intervaloFim?: string
+}
+
+/** Pessoa real (nominal) de uma função, vinda do banco no portal do cliente. */
+export interface PessoaEscala {
+  id: string
+  nome: string
+  escalar: boolean
+  /** Sem jornada cadastrada: usa a jornada padrão (44h). */
+  jornadaPadrao: boolean
+  horasSemanais?: number
+  entrada?: string
+  saida?: string
+  intervaloMin?: number
+  /**
+   * Jornada por dia da semana informada no passo 2 (7 itens, 0 = domingo; null = folga). Quando presente, a
+   * proposta usa exatamente esses dias e horários para a pessoa (sem rodízio nem folga escolhida pelo gerador).
+   */
+  jornadaDias?: (HorarioDiaPessoa | null)[]
+  ferias: { inicio: string; fim: string }[]
+  /** Sexo cadastrado no banco; ausente quando não informado. Nunca vem de edição do usuário. */
+  sexo?: 'F' | 'M'
+  /** Menor de 18 anos (banco). */
+  menor: boolean
+  /** Estagiário (banco, pelo tipo do empregado). */
+  estagiario: boolean
+}
+
+/** Regras por pessoa configuráveis pelo usuário (não são dados pessoais; são persistidas). */
+export type RegrasPessoais = {
+  /** Mulheres: ao menos 1 domingo de folga a cada 2 semanas (CLT art. 386). */
+  mulheresDomingoQuinzenal: boolean
+  /** Carga semanal do estagiário (Lei 11.788/2008 art. 10). */
+  estagioHorasSemanais: 20 | 30 | 40
+}
+
 export interface Funcao {
   id: string
   nome: string
@@ -88,6 +139,8 @@ export interface Funcao {
   entrada?: string
   saida?: string
   intervaloMin?: number
+  /** Equipe nominal (portal do cliente). */
+  pessoas?: PessoaEscala[]
 }
 
 export type AcordoColetivo = 'sim' | 'nao' | 'nao_sei'
@@ -108,11 +161,18 @@ export interface Empresa {
   compensacaoDiaria: boolean
 }
 
-/** Mínimo de pessoas: dias úteis, sábado e domingo. */
+/** Dia útil (dia da semana do JS): 1 = segunda ... 5 = sexta. */
+export type DiaUtil = 1 | 2 | 3 | 4 | 5
+
+/**
+ * Mínimo de pessoas: dias úteis, sábado e domingo. `porDia` (opcional) sobrepõe
+ * `util` em um dia útil específico; sem ele, segunda a sexta valem `util`.
+ */
 export interface MinimosDia {
   util: number
   sab: number
   dom: number
+  porDia?: Partial<Record<DiaUtil, number>>
 }
 
 /**
@@ -130,10 +190,28 @@ export interface ParametrosCusto {
 
 export type ModeloEscala = 'fixo' | 'rodizio_domingo' | 'folga_movel'
 
+/** Contrato em tempo parcial: horas por semana distribuídas em `dias` dias de trabalho. */
+export interface ContratoParcial {
+  horas: number
+  dias: number
+}
+
+/** Contratações que uma proposta de escala exige (vagas já escaladas no calendário dela). */
+export interface ContratacaoProposta {
+  funcaoId: string
+  nome: string
+  /** Total de vagas (tempo integral + parcial). */
+  quantidade: number
+  /** Horas semanais de cada vaga em tempo parcial (as demais, `quantidade - parciais.length`, são em tempo integral). */
+  parciais?: ContratoParcial[]
+}
+
 export interface Proposta {
   id: string
   modelo: ModeloEscala
   nome: string
   descricao: string
   escala: Escala
+  /** Vagas a contratar incluídas nesta proposta; ausente/vazio = a equipe atual dá conta. */
+  contratacoes?: ContratacaoProposta[]
 }
