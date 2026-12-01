@@ -183,9 +183,23 @@
       (contatos || []).forEach((c) => { contatoPorMapeamento[c.mapeamento_id] = c; });
     }
 
+    // O PostgREST corta respostas em 1000 linhas. Estas duas tabelas crescem
+    // (empresa x mês) e já passaram disso: as linhas mais recentes ficavam de
+    // fora do SELECT e a marcação "sumia" no F5. Por isso paginamos.
+    const buscarTudo = async (tabela) => {
+      const TAM = 1000;
+      let todas = [];
+      for (let de = 0; ; de += TAM) {
+        const { data, error } = await supabaseClient.from(tabela).select('*').order('id', { ascending: true }).range(de, de + TAM - 1);
+        if (error) return { data: null, error };
+        todas = todas.concat(data || []);
+        if (!data || data.length < TAM) break;
+      }
+      return { data: todas, error: null };
+    };
     const [{ data: statusMensal, error: errStatus }, { data: documentacao, error: errDocumentacao }] = await Promise.all([
-      supabaseClient.from('contabil_diario_status_mensal').select('*'),
-      supabaseClient.from('contabil_diario_documentacao').select('*'),
+      buscarTudo('contabil_diario_status_mensal'),
+      buscarTudo('contabil_diario_documentacao'),
     ]);
     if (errStatus) console.error(errStatus);
     if (errDocumentacao) console.error(errDocumentacao);
@@ -928,15 +942,24 @@
     const atual = documentacaoDisponivelDoMes(codigoEmpresa, ano, mes);
     const novo = !atual;
     const auth = window.__contabilAuth || {};
-    const { error } = await supabaseClient
+    // .select() devolve a linha realmente gravada: sem ele, uma RLS que filtra
+    // o UPDATE/INSERT silenciosamente retorna "sucesso" sem persistir nada
+    // (a marcação aparece na tela e some no F5).
+    const { data: gravado, error } = await supabaseClient
       .from('contabil_diario_documentacao')
       .upsert({
         codigo_empresa: codigoEmpresa, ano, mes, disponivel: novo,
         marcado_por_nome: auth.userData?.nome || null,
         marcado_por_email: auth.email || null,
         marcado_em: new Date().toISOString(),
-      }, { onConflict: 'codigo_empresa,ano,mes' });
+      }, { onConflict: 'codigo_empresa,ano,mes' })
+      .select();
     if (error) { console.error(error); mostrarToast('Erro ao atualizar a documentação disponível.', 'erro'); return; }
+    if (!gravado || !gravado.length || !!gravado[0].disponivel !== novo) {
+      console.error('Documentação disponível não foi persistida (provável RLS):', { codigoEmpresa, ano, mes, novo, gravado });
+      mostrarToast('A marcação não foi gravada no banco (permissão). Avise o administrador.', 'erro');
+      return;
+    }
 
     const bucket = (documentacaoPorEmpresa[codigoEmpresa] = documentacaoPorEmpresa[codigoEmpresa] || {});
     bucket[`${ano}-${mes}`] = novo;
