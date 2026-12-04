@@ -2774,7 +2774,7 @@ function _carregarTimestampsImportacao() {
     });
 }
 
-// ── UF a partir do CEP (API ViaCEP + fallback por faixa) ──────
+// ── UF: pelo Município (../Projeto RH/uf-municipio.js); CEP de reserva ──
 
 const _FAIXAS_CEP_UF = [
     { min:  1000000, max: 19999999, uf: 'SP' },
@@ -2830,24 +2830,11 @@ async function buscarUFPorCep(cep) {
     return _buscarUFPorFaixaCep(Number(digitos));
 }
 
-async function _buscarUFsEmLotes(itens, obterCep, aoResolver, onProgresso) {
-    const TAMANHO_LOTE = 5;
-    for (let i = 0; i < itens.length; i += TAMANHO_LOTE) {
-        const lote = itens.slice(i, i + TAMANHO_LOTE);
-        await Promise.all(lote.map(async item => {
-            const uf = await buscarUFPorCep(obterCep(item));
-            aoResolver(item, uf);
-        }));
-        if (onProgresso) onProgresso(Math.min(i + TAMANHO_LOTE, itens.length), itens.length);
-        if (i + TAMANHO_LOTE < itens.length) await new Promise(r => setTimeout(r, 200));
-    }
-}
-
 async function preencherUFPendentes() {
     const ENT = 'Empresas';
-    const pendentes = _todasEmpresas.filter(e => e.cep && !e.uf);
+    const pendentes = _todasEmpresas.filter(e => (e.municipio || e.cep) && !e.uf);
     if (!pendentes.length) {
-        setStatusImport(ENT, 'Nenhuma empresa pendente de UF (todas já têm UF ou não têm CEP cadastrado).', 'info');
+        setStatusImport(ENT, 'Nenhuma empresa pendente de UF (todas já têm UF ou não têm Município nem CEP cadastrado).', 'info');
         return;
     }
 
@@ -2855,9 +2842,10 @@ async function preencherUFPendentes() {
     setProgresso(ENT, 0);
 
     let falhas = 0;
-    await _buscarUFsEmLotes(
+    await UfMunicipio.resolverUFsEmLotes(
         pendentes,
-        e => e.cep,
+        await UfMunicipio.carregarMapaMunicipios(),
+        buscarUFPorCep,
         async (empresa, uf) => {
             if (!uf) { falhas++; return; }
             const { error } = await supabaseClient.from('rh_empresas').update({ uf }).eq('codigo_empresa', empresa.codigo_empresa);
@@ -2920,19 +2908,17 @@ async function importarEmpresas(file) {
         const modo = await confirmarModoImportacao('Empresas', rows.length);
         if (!modo) { setStatusImport(ENT, '', ''); setProgresso(ENT, null); return; }
 
-        const rowsComCep = rows.filter(r => r.cep);
-        if (rowsComCep.length) {
-            setStatusImport(ENT, `Buscando UF de ${rowsComCep.length} empresa(s) pelo CEP...`, 'info');
-            await _buscarUFsEmLotes(
-                rowsComCep,
-                r => r.cep,
-                (row, uf) => { row.uf = uf; },
-                (feitos, total) => setProgresso(ENT, 10 + Math.round(feitos / total * 40))
-            );
-            // No modo "acrescentar", não sobrescrever UF já salva quando a busca desta linha falhou.
-            if (modo === 'acrescentar') {
-                rowsComCep.forEach(r => { if (!r.uf) delete r.uf; });
-            }
+        setStatusImport(ENT, `Buscando UF de ${rows.length} empresa(s) pelo município...`, 'info');
+        await UfMunicipio.resolverUFsEmLotes(
+            rows,
+            await UfMunicipio.carregarMapaMunicipios(),
+            buscarUFPorCep,
+            (row, uf) => { row.uf = uf; },
+            (feitos, total) => setProgresso(ENT, 10 + Math.round(feitos / total * 40))
+        );
+        // No modo "acrescentar", não sobrescrever UF já salva quando a busca desta linha falhou.
+        if (modo === 'acrescentar') {
+            rows.forEach(r => { if (!r.uf) delete r.uf; });
         }
 
         setProgresso(ENT, 50);

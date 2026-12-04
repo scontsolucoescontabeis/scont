@@ -49,15 +49,15 @@ flowchart TD
     C --> D{Tabela rh_empresas ja tem linhas?}
     D -- nao --> E[Importa direto, sem perguntar]
     D -- sim --> F[Modal Substituir vs Acrescentar]
-    E --> G[Busca UF por CEP em lotes de 5, ViaCEP + fallback por faixa numerica]
+    E --> G[Resolve UF pelo Municipio via lista do IBGE, CEP de reserva, em lotes de 5]
     F --> G
     G --> H{Modo == acrescentar e UF nao resolvida?}
     H -- sim --> I[Nao sobrescreve UF ja salva]
     H -- nao --> J[upsert em rh_empresas onConflict codigo_empresa]
     I --> J
   </pre>
-  <p>Como <code>codigo_empresa</code> é UNIQUE, "Substituir" e "Acrescentar" resultam na mesma linha final para Empresas — a única diferença real entre os dois modos aqui é o tratamento de UF quando a busca pelo CEP falha (comentário explícito no código: um DELETE antes do insert quebraria FKs lógicas de outras tabelas, ex. <code>contabil_onboardings.codigo_empresa</code>).</p>
-  <p>A busca de UF é dupla: tenta a API pública ViaCEP primeiro; se a rede falhar, cai em <code>_FAIXAS_CEP_UF</code>, uma tabela de faixas numéricas de CEP por estado embutida no próprio <code>admin.js</code>. O botão "Preencher UF pendentes" roda o mesmo mecanismo avulso, para empresas com CEP mas sem UF.</p>
+  <p>Como <code>codigo_empresa</code> é UNIQUE, "Substituir" e "Acrescentar" resultam na mesma linha final para Empresas — a única diferença real entre os dois modos aqui é o tratamento de UF quando a busca da UF falha (comentário explícito no código: um DELETE antes do insert quebraria FKs lógicas de outras tabelas, ex. <code>contabil_onboardings.codigo_empresa</code>).</p>
+  <p>A UF vem do Município (<code>Projeto RH/uf-municipio.js</code>, lista de localidades do IBGE; cópia em <code>Projeto Importação/lib/</code>). O CEP é reserva (<code>buscarUFPorCep</code>: ViaCEP e, se falhar, a tabela <code>_FAIXAS_CEP_UF</code> de <code>configuracoes.js</code>) para município vazio ou desconhecido, homônimos entre estados ou IBGE fora do ar. O botão "Preencher UF pendentes" roda o mesmo mecanismo para empresas com Município ou CEP mas sem UF.</p>
 
   <h3>Decisões de Design / Particularidades</h3>
   <ul>

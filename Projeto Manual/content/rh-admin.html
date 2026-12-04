@@ -15,7 +15,7 @@
     <ul>
         <li>Listagem paginada com busca por código/nome e filtro por situação (Ativo/Inativo).</li>
         <li>Importação em lote a partir do relatório nativo <strong>"Relação de Empresas"</strong> exportado direto do ERP — não é mais um modelo de planilha manual.</li>
-        <li>Preenchimento automático da <strong>UF</strong> a partir do CEP de cada empresa (sem precisar digitar).</li>
+        <li>Preenchimento automático da <strong>UF</strong> a partir do Município de cada empresa (sem precisar digitar).</li>
         <li>Modo de importação com dois caminhos: substituir a base inteira ou apenas atualizar/inserir sem apagar nada.</li>
     </ul>
 
@@ -25,7 +25,7 @@
                 (a coluna "Empresa" costuma vir truncada em parte das linhas)
 email         ← novo campo, mapeado da coluna "Email" do relatório
 Data de Encerramento e códigos internos do ERP → ignorados, não importados</div>
-    <p>Preenchimento de UF: para cada linha com CEP preenchido, o sistema consulta a API pública <strong>ViaCEP</strong>; se a API falhar ou não responder, cai para uma tabela local de faixas numéricas de CEP por estado (ex.: CEPs entre 01000-000 e 19999-999 → SP). Se nada resolver, a UF fica em branco.</p>
+    <p>Preenchimento de UF: o sistema procura o <strong>Município</strong> da empresa na lista oficial do <strong>IBGE</strong>. O CEP (ViaCEP, com tabela local de faixas como apoio) só é usado como reserva: município vazio ou não encontrado, nome que existe em mais de um estado (o CEP desempata) ou lista do IBGE indisponível. Se nada resolver, a UF fica em branco.</p>
     <p>No modo <strong>Acrescentar</strong>, se a busca de UF falhar para uma empresa que já tinha UF salva, o valor antigo é preservado (nunca é sobrescrito por vazio). No modo <strong>Substituir</strong>, a UF sempre reflete o resultado da importação atual — inclusive ficando vazia se a busca falhar.</p>
 
     <h3>Perguntas frequentes</h3>
@@ -33,7 +33,7 @@ Data de Encerramento e códigos internos do ERP → ignorados, não importados</
         <dt>Por que uma empresa importada ficou com o nome diferente do que aparece no ERP?</dt>
         <dd>O nome usado é sempre o da coluna "Razão Social" do relatório, que é mais confiável do que a coluna "Empresa" (que vem truncada em cerca de 28% das linhas do relatório).</dd>
         <dt>Preciso preencher a UF manualmente?</dt>
-        <dd>Não — ela é sempre derivada do CEP, automaticamente, na importação ou pelo botão "Preencher UF pendentes". Não existe campo de edição manual de UF.</dd>
+        <dd>Não — ela é sempre derivada do Município (com o CEP de reserva), automaticamente, na importação ou pelo botão "Preencher UF pendentes". Não existe campo de edição manual de UF.</dd>
     </dl>
 </section>
 
