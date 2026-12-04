@@ -5138,6 +5138,8 @@ function _preencherCamposConfigRubricas(cfg) {
     const cRuleExtra100 = document.getElementById('cfgRuleExtra100');
     const cTerceiroT    = document.getElementById('cfgTerceiroTurno');
     const cNaoComp      = document.getElementById('cfgNaoCompensarDefault');
+    const cTolerancia   = document.getElementById('cfgToleranciaMinutos');
+    if (cTolerancia)   cTolerancia.value     = cfg['tolerancia_minutos']?.cod || '';
     if (cRuleExtra100) cRuleExtra100.checked = cfg['rule_extra_100_opcional']?.cod === '1';
     if (cTerceiroT)    cTerceiroT.checked    = cfg['terceiro_turno']?.cod === '1';
     if (cNaoComp)      cNaoComp.checked      = cfg['nao_compensar_extras']?.cod === '1';
@@ -5201,6 +5203,8 @@ function _limparCamposConfigRubricas() {
     if (jSab)      jSab.value       = '04:00';
     if (jSabSempreExt) jSabSempreExt.checked = false;
     if (jObservacoes) jObservacoes.value = '';
+    const cTolerancia   = document.getElementById('cfgToleranciaMinutos');
+    if (cTolerancia)  cTolerancia.value = '';
     const cRuleExtra100 = document.getElementById('cfgRuleExtra100');
     const cTerceiroT    = document.getElementById('cfgTerceiroTurno');
     const cNaoComp      = document.getElementById('cfgNaoCompensarDefault');
@@ -5556,6 +5560,7 @@ async function salvarConfigRubricas() {
         { codigo_empresa: codigoEmpresa, evento: 'jornada_sabado',        codigo_rubrica: (document.getElementById('cfgJornadaSabado')?.value || '04:00').trim(),      tipo_valor: 'jornada' },
         { codigo_empresa: codigoEmpresa, evento: 'sabado_sempre_extra',   codigo_rubrica: document.getElementById('cfgSabadoSempreExtra')?.checked ? '1' : '0',       tipo_valor: 'jornada' },
         { codigo_empresa: codigoEmpresa, evento: 'observacoes',           codigo_rubrica: (document.getElementById('cfgObservacoes')?.value || '').trim(),            tipo_valor: 'texto' },
+        { codigo_empresa: codigoEmpresa, evento: 'tolerancia_minutos',      codigo_rubrica: String(parseInt(document.getElementById('cfgToleranciaMinutos')?.value, 10) || 0),      tipo_valor: 'config' },
         { codigo_empresa: codigoEmpresa, evento: 'rule_extra_100_opcional', codigo_rubrica: document.getElementById('cfgRuleExtra100')?.checked ? '1' : '0',          tipo_valor: 'config' },
         { codigo_empresa: codigoEmpresa, evento: 'terceiro_turno',          codigo_rubrica: document.getElementById('cfgTerceiroTurno')?.checked ? '1' : '0',         tipo_valor: 'config' },
         { codigo_empresa: codigoEmpresa, evento: 'nao_compensar_extras',    codigo_rubrica: document.getElementById('cfgNaoCompensarDefault')?.checked ? '1' : '0',   tipo_valor: 'config' },

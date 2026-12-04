@@ -1448,6 +1448,12 @@
                             <input type="checkbox" id="cfgNaoCompensarDefault" style="width: 16px; height: 16px; cursor: pointer;">
                             <label for="cfgNaoCompensarDefault" style="font-size: 13px; cursor: pointer; margin: 0;">Não compensar horas extras com horas faltantes (padrão ao gerar TXT)</label>
                         </div>
+                        <div style="display: flex; align-items: center; gap: 12px; margin-top: 14px;">
+                            <label for="cfgToleranciaMinutos" style="font-size: 13px; font-weight: 500; margin: 0;">Tolerância diária (minutos)</label>
+                            <input type="number" id="cfgToleranciaMinutos" min="0" step="1" placeholder="0"
+                                style="padding: 5px 9px; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px; font-family: monospace; width: 70px;">
+                        </div>
+                        <span style="display: block; font-size: 11px; color: var(--text-secondary); margin-top: 4px;">Vale para atraso e hora extra no Controle de Frequência. Com 10: até 10 minutos no dia não são considerados; a partir de 11, considera o tempo total. Vazio ou 0: sem tolerância.</span>
                     </div>
                 </div>
 

@@ -1235,6 +1235,8 @@ async function confirmarSalvamentoComAssinatura() {
 async function processarFolhaComSalvamento(nomeResponsavel) {
     mostrarMensagem('Processando', 'Calculando horas e salvando no servidor...');
     try {
+        const cfgTolerancia = await _buscarConfigRubricas(state.empresaSelecionada.codigo_empresa);
+        state.toleranciaMinutos = lerToleranciaMinutos(cfgTolerancia);
         state.resultados = state.folhas.map(folha => calcularFolha(folha));
         
         const usuarioUUID = '00000000-0000-0000-0000-000000000000';
@@ -1475,9 +1477,7 @@ function calcularFolha(folha) {
             // isenção de metade da jornada: só conta faltante abaixo de jornada/2
             const metadeJornada = Math.floor(jornadaEfetiva / 2);
             const horasRef = minTrabalhados;
-            if (horasRef < metadeJornada) {
-                faltante = metadeJornada - horasRef;
-            }
+            faltante = apurarDiferencaDia(horasRef, metadeJornada, state.toleranciaMinutos).falta;
             totalTrabalhado += minTrabalhados;
         } else if (minTrabalhados > 0) {
             if (isDiaDescanso) {
@@ -1486,30 +1486,15 @@ function calcularFolha(folha) {
                 extra100 = minTrabalhados;
                 flagDSR = true;
             } else {
-                const horasReferencia = minTrabalhados;
-                
-                if (horasReferencia > jornadaEfetiva) {
-                    let minutosExtras = horasReferencia - jornadaEfetiva;
-                    
-                    if (state.ruleExtra100Optional) {
-                        // ✅ CORRIGIDO: 100% a partir da 3ª hora de 50%
-                        // Primeiras 2h (120 min) = 50%, A partir da 3ª = 100%
-                        if (minutosExtras <= 120) {
-                            extra50 = minutosExtras;
-                            extra100 = 0;
-                        } else {
-                            extra50 = 120;
-                            extra100 = minutosExtras - 120;
-                        }
-                    } else {
-                        // Sem flag: tudo é 50%
-                        extra50 = minutosExtras;
-                        extra100 = 0;
-                    }
-                } else if (horasReferencia < jornadaEfetiva) {
-                    // ✅ Faltante: Jornada - Horas de Referência
-                    faltante = jornadaEfetiva - horasReferencia;
-                    if (faltante < 0) faltante = 0;
+                const { extra: minutosExtras, falta } = apurarDiferencaDia(minTrabalhados, jornadaEfetiva, state.toleranciaMinutos);
+                faltante = falta;
+
+                // Com a regra opcional, as 2 primeiras horas (120 min) são 50% e o restante 100%
+                if (state.ruleExtra100Optional) {
+                    extra50 = Math.min(minutosExtras, 120);
+                    extra100 = minutosExtras - extra50;
+                } else {
+                    extra50 = minutosExtras;
                 }
             }
         } else if (!isDiaDescanso) {
@@ -2928,6 +2913,11 @@ async function _construirConteudoTXTExportacao() {
     const naoCompensar = document.getElementById('expNaoCompensar')?.checked ?? false;
     const calcularDsrAuto = document.getElementById('expCalcularDsrAutomatico')?.checked ?? false;
 
+    const toleranciaPorEmpresa = {};
+    await Promise.all(empresasSelecionadas.map(async cod => {
+        toleranciaPorEmpresa[cod] = lerToleranciaMinutos(await _buscarConfigRubricas(cod));
+    }));
+
     const catalogosPorEmpresa = {};
     if (calcularDsrAuto) {
         await Promise.all(empresasSelecionadas.map(async cod => {
@@ -3008,18 +2998,15 @@ async function _construirConteudoTXTExportacao() {
             } else if (isAtestadoCompExp || isLiberacaoMeioExpedienteExp) {
                 // isenção de metade da jornada
                 const metade = Math.floor(jornadaMinEfetiva / 2);
-                if (minTrab < metade) dev = metade - minTrab;
+                dev = apurarDiferencaDia(minTrab, metade, toleranciaPorEmpresa[empCodigo]).falta;
             } else if (minTrab > 0) {
                 if (isDiaDescanso) {
                     ex100 = minTrab;
                 } else {
-                    if (minTrab > jornadaMinEfetiva) {
-                        const extra = minTrab - jornadaMinEfetiva;
-                        if (rule100) { ex50 = Math.min(extra, 120); ex100 = Math.max(0, extra - 120); }
-                        else { ex50 = extra; }
-                    } else {
-                        dev = jornadaMinEfetiva - minTrab;
-                    }
+                    const { extra, falta } = apurarDiferencaDia(minTrab, jornadaMinEfetiva, toleranciaPorEmpresa[empCodigo]);
+                    dev = falta;
+                    if (rule100) { ex50 = Math.min(extra, 120); ex100 = Math.max(0, extra - 120); }
+                    else { ex50 = extra; }
                 }
             } else if (!isDiaDescanso) {
                 if (flag === 'falta') {
