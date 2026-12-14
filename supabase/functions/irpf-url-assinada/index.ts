@@ -25,23 +25,28 @@ Deno.serve(async (req) => {
   if (eu || !u?.user) return resp(401, { erro: "Sessão inválida" });
 
   // Aceita documento_id (checklist) ou entregavel_id (arquivos entregues ao cliente).
-  let corpo: { documento_id?: string; entregavel_id?: string } = {};
+  let corpo: { documento_id?: string; entregavel_id?: string; cobranca_id?: string } = {};
   try { corpo = await req.json(); } catch { /* corpo inválido */ }
   const uuid = /^[0-9a-f-]{36}$/i;
-  const docId = String(corpo.documento_id ?? ""), entId = String(corpo.entregavel_id ?? "");
-  if (!uuid.test(docId) && !uuid.test(entId)) return resp(400, { erro: "documento_id ou entregavel_id inválido" });
+  const docId = String(corpo.documento_id ?? ""), entId = String(corpo.entregavel_id ?? ""), cobId = String(corpo.cobranca_id ?? "");
+  if (!uuid.test(docId) && !uuid.test(entId) && !uuid.test(cobId)) return resp(400, { erro: "documento_id, entregavel_id ou cobranca_id inválido" });
 
   // RLS do usuário: se ele não enxerga o registro (cliente só vê entregável publicado), não há arquivo para ele.
-  const { data: doc } = uuid.test(entId)
+  // cobranca_id = comprovante de pagamento (RLS: financeiro/coordenação ou o próprio cliente)
+  const { data: cob } = uuid.test(cobId)
+    ? await usuario.from("irpf_cobrancas").select("id, processo_id, comprovante_path").eq("id", cobId).maybeSingle()
+    : { data: null };
+  const { data: doc0 } = uuid.test(cobId) ? { data: null } : uuid.test(entId)
     ? await usuario.from("irpf_entregaveis").select("id, processo_id, arquivo_path, removido_em").eq("id", entId).maybeSingle()
     : await usuario.from("irpf_processo_documentos").select("id, processo_id, arquivo_path").eq("id", docId).maybeSingle();
+  const doc = cob ? { id: cob.id, processo_id: cob.processo_id, arquivo_path: cob.comprovante_path } : doc0;
   // deno-lint-ignore no-explicit-any
   if (!doc || !doc.arquivo_path || (doc as any).removido_em) return resp(404, { erro: "Arquivo não encontrado" });
-  const detalhe = uuid.test(entId) ? { entregavel_id: doc.id } : { documento_id: doc.id };
+  const detalhe = cob ? { cobranca_id: doc.id } : uuid.test(entId) ? { entregavel_id: doc.id } : { documento_id: doc.id };
 
   // Bloqueio de download sem pagamento: só para o cliente e só se o exercício estiver configurado assim.
   const { data: papel } = await usuario.rpc("irpf_papel");
-  if (!papel) {
+  if (!papel && !cob) {
     const { data: proc } = await usuario.from("irpf_processos")
       .select("irpf_exercicios(bloquear_download_sem_pagamento)").eq("id", doc.processo_id).maybeSingle();
     // deno-lint-ignore no-explicit-any

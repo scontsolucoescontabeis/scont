@@ -49,3 +49,11 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 - Aba **Revisão**: checklist de revisão gerado ao sair da etapa 05; revisor/coordenador/administrador marcam conforme/não conforme (com observação) e podem devolver à etapa 05.
 - **Resumo**: aceite de contratação, honorário (só financeiro/coordenação/administrador veem e criam) e registro de aprovação do cliente por outro canal.
 - Sem SQL novo: todos os gates já existiam no banco (Fase 1). Notificação ao cliente é registrada manualmente; o envio automático fica para a fase de comunicações.
+
+## Fase 5 — financeiro
+
+- Tela **Financeiro** (administrador, coordenador, financeiro): totais (faturado, recebido, em atraso), lista de cobranças do exercício com filtros, gestão de cada cobrança (faturar, pagamento total/parcial, inadimplente, cortesia, vencimento, forma, desconto) e “marcar vencidas como inadimplentes”. Comprovante enviado pelo cliente abre por URL assinada e auditada.
+- Aba **Parâmetros**: limites de desconto por papel (**só o administrador**), política de cobrança, cadência de lembretes, retenção, bloqueio de download até o pagamento (por exercício) e tabela de honorários. Tudo em branco até a SCONT decidir; o valor-base por complexidade é sugerido ao definir o honorário do processo.
+- Cliente: envia comprovante de pagamento (pasta `comprovantes/`, via `irpf_cliente_enviar_comprovante`); a baixa é sempre do financeiro.
+- SQL: `_sql/schema_irpf_financeiro.sql` (trigger que impede o coordenador de definir o próprio limite de desconto + RPC do comprovante) e `schema_irpf_storage.sql` atualizado (pasta `comprovantes`).
+- Mudança de comportamento: antes o coordenador podia editar `limites_desconto`; agora só o administrador.

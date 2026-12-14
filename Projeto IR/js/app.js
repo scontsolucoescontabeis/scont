@@ -142,6 +142,7 @@ window.IRPF = {
         IRPF.carregando(true);
         try {
             if (tela === 'contribuintes') await IRPF.Contribuintes.render(alvo);
+            else if (tela === 'financeiro') await IRPF.Financeiro.render(alvo);
             else if (tela === 'equipe') await IRPF.Equipe.render(alvo);
             else if (tela === 'processo') await IRPF.Processo.render(alvo, arg);
             else await IRPF.Processos.render(alvo);
@@ -183,7 +184,8 @@ window.IRPF = {
         const aberto = IRPF.exercicios.find(x => x.status === 'aberto') || IRPF.exercicios[0];
         IRPF.exercicioId = aberto ? aberto.id : null;
         document.getElementById('menuEquipe').hidden = IRPF.papel !== 'administrador';
+        document.getElementById('menuFinanceiro').hidden = !['administrador', 'coordenador', 'financeiro'].includes(IRPF.papel);
         IRPF.mostrar('processos');
     },
 };
-IRPF.Contribuintes = {}; IRPF.Processos = {}; IRPF.Processo = {}; IRPF.Equipe = {};
+IRPF.Contribuintes = {}; IRPF.Processos = {}; IRPF.Processo = {}; IRPF.Equipe = {}; IRPF.Financeiro = {};

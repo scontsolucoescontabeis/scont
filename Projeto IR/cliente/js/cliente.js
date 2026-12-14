@@ -88,13 +88,16 @@ const C = {
           ${(ent.data || []).length ? `<div class="cartao"><h3>Arquivos da sua declaração</h3>${ent.data.map(x => `<div class="doc"><div><strong>${IRPF.esc(C.TIPO_ENTREGA[x.tipo] || x.tipo)}</strong>
               <small>Disponível desde ${IRPF.fmtData(x.publicado_em)}</small></div><div class="acoes"><button class="btn btn-mini" data-baixar="${x.id}">Baixar</button></div></div>`).join('')}</div>` : ''}
           ${(cob.data || []).length ? `<div class="cartao"><h3>Honorários</h3>${cob.data.map(c => `<div class="doc"><div>${IRPF.esc(c.descricao || 'Declaração de IRPF')}
-              <small>Vencimento: ${IRPF.fmtData(c.vencimento)}</small></div><div><strong>${IRPF.fmtBRL(c.valor - c.desconto)}</strong> <span class="chip chip-neutro">${IRPF.esc(C.STATUS_COBR[c.status] || c.status)}</span></div></div>`).join('')}</div>` : ''}
+              <small>Vencimento: ${IRPF.fmtData(c.vencimento)}</small></div><div><strong>${IRPF.fmtBRL(c.valor - c.desconto)}</strong> <span class="chip chip-neutro">${IRPF.esc(C.STATUS_COBR[c.status] || c.status)}</span>
+              ${['faturado', 'inadimplente', 'pago_parcial'].includes(c.status) ? `<br><button class="btn btn-mini" data-comp="${c.id}" style="margin-top:6px">${c.comprovante_path ? 'Enviar outro comprovante' : 'Enviar comprovante de pagamento'}</button>` : ''}
+              ${c.comprovante_path ? '<br><small>Comprovante enviado — em conferência pela SCONT</small>' : ''}</div></div>`).join('')}</div>` : ''}
           <div class="cartao"><h3>Mensagens</h3>
             <form id="formCom"><div class="campo"><label for="c_com">Escreva para a equipe</label><textarea id="c_com" rows="2" required></textarea></div>
               <button class="btn btn-primario" type="submit" style="margin-top:8px">Enviar mensagem</button></form>
             <ul class="linha-tempo" style="margin-top:12px">${(com.data || []).map(x => `<li>${IRPF.esc(x.texto)}<br><small style="color:var(--muted)">${x.autor_tipo === 'cliente' ? 'Você' : 'SCONT'} · ${IRPF.fmtDataHora(x.created_at)}</small></li>`).join('') || '<li class="vazio">Nenhuma mensagem.</li>'}</ul></div>`;
         document.getElementById('voltar')?.addEventListener('click', () => C.lista());
         t.querySelectorAll('[data-enviar]').forEach(b => b.onclick = () => C.enviar(p, b.dataset.enviar));
+        t.querySelectorAll('[data-comp]').forEach(b => b.onclick = () => C.comprovante(p, b.dataset.comp));
         t.querySelectorAll('[data-baixar]').forEach(b => b.onclick = () => C.baixar({ entregavel_id: b.dataset.baixar }));
         document.getElementById('btnAprovar')?.addEventListener('click', () => C.aprovar(p));
         document.getElementById('formCom').onsubmit = async e => {
@@ -141,6 +144,26 @@ const C = {
                 const { error } = await C.sb.from('irpf_processo_documentos').update({ arquivo_path: path, status: 'recebido' }).eq('id', docId);
                 if (error) throw error;
                 IRPF.avisar('Arquivo enviado. A equipe vai conferir.'); C.detalhe(p.id);
+            } catch (e) { IRPF.falha(e); }
+        };
+        inp.click();
+    },
+
+    async comprovante(p, cobId) {
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.pdf,.jpg,.jpeg,.png';
+        inp.onchange = async () => {
+            const f = inp.files[0]; if (!f) return;
+            const ext = (f.name.split('.').pop() || '').toLowerCase();
+            if (!['pdf', 'jpg', 'jpeg', 'png'].includes(ext)) return IRPF.avisar('Envie o comprovante em PDF ou imagem.', 'erro');
+            if (f.size > 15 * 1024 * 1024) return IRPF.avisar('O arquivo passa de 15 MB.', 'erro');
+            const { data: c } = await C.sb.from('irpf_processos').select('contribuinte_id').eq('id', p.id).single();
+            const path = `${p.exercicio}/${c.contribuinte_id}/${p.id}/comprovantes/${crypto.randomUUID()}.${ext}`;
+            try {
+                const up = await C.sb.storage.from('irpf-documentos').upload(path, f, { upsert: false, contentType: f.type || undefined });
+                if (up.error) throw up.error;
+                const { error } = await C.sb.rpc('irpf_cliente_enviar_comprovante', { p_cobranca: cobId, p_path: path });
+                if (error) throw error;
+                IRPF.avisar('Comprovante enviado. A SCONT vai conferir.'); C.detalhe(p.id);
             } catch (e) { IRPF.falha(e); }
         };
         inp.click();

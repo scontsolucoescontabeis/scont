@@ -1,6 +1,6 @@
 -- =====================================================================
 -- IRPF — Parte 4: bucket privado `irpf-documentos` e policies.
--- Caminho: {exercicio}/{contribuinte_id}/{processo_id}/{documentos|entregaveis}/{arquivo}
+-- Caminho: {exercicio}/{contribuinte_id}/{processo_id}/{documentos|entregaveis|comprovantes}/{arquivo}
 -- Idempotente. Requer schema_irpf.sql.
 --
 -- Política deliberada: NÃO existe policy de SELECT/UPDATE/DELETE para
@@ -42,6 +42,8 @@ BEGIN
         RETURN public.irpf_acesso_processo(v_proc, 'editar') OR public.irpf_cliente_do_processo(v_proc);
     ELSIF v_pasta = 'entregaveis' THEN
         RETURN public.irpf_acesso_processo(v_proc, 'editar');
+    ELSIF v_pasta = 'comprovantes' THEN   -- comprovante de pagamento: cliente do processo ou financeiro/coordenação
+        RETURN public.irpf_cliente_do_processo(v_proc) OR public.irpf_papel() IN ('administrador','coordenador','financeiro');
     END IF;
     RETURN FALSE;
 END; $$;

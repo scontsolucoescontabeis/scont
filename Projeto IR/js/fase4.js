@@ -53,8 +53,14 @@ Object.assign(IRPF.Processo, {
         if (ok) this.recarregar();
     },
     async honorario() {
+        // sugestão: valor-base da tabela para a complexidade do processo (se a SCONT já preencheu)
+        let sug = '';
+        if (this.p.complexidade) {
+            const { data } = await IRPF.sb.from('irpf_honorarios_tabela').select('valor').is('exercicio_id', null).eq('tipo', 'base').eq('complexidade', this.p.complexidade).maybeSingle();
+            sug = data?.valor ?? '';
+        }
         const ok = await IRPF.dialogo('Definir honorário', `<div class="form-grade">
-            ${IRPF.campo('Valor (R$)', 'valor', '', { tipo: 'number', obrigatorio: true, extra: 'step="0.01" min="0"' })}
+            ${IRPF.campo('Valor (R$)', 'valor', sug, { tipo: 'number', obrigatorio: true, extra: 'step="0.01" min="0"' })}
             ${IRPF.campo('Desconto (R$)', 'desconto', '0', { tipo: 'number', extra: 'step="0.01" min="0"' })}
             ${IRPF.campo('Vencimento', 'venc', '', { tipo: 'date' })}
             ${IRPF.campo('Descrição', 'desc', 'Declaração de IRPF', { largo: true })}</div>

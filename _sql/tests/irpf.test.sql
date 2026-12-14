@@ -409,7 +409,9 @@ BEGIN
     PERFORM public.t_login('c0');
     INSERT INTO public.irpf_cobrancas (processo_id, valor) VALUES (pb, 1000) RETURNING id INTO v_cob;
     PERFORM public.t_erro(format('UPDATE public.irpf_cobrancas SET desconto = 50 WHERE id = %L', v_cob), 'IR002', 'desconto_sem_limite_definido_bloqueia');
+    PERFORM public.t_login('a0');   -- só o administrador define limites (o coordenador não define o próprio)
     UPDATE public.irpf_config SET valor = '{"coordenador":10,"financeiro":null,"atendimento":null}'::jsonb WHERE chave = 'limites_desconto';
+    PERFORM public.t_login('c0');
     UPDATE public.irpf_cobrancas SET desconto = 50 WHERE id = v_cob;
     PERFORM public.t_ok((SELECT desconto_autorizado_por = public.t_id('c0') FROM public.irpf_cobrancas WHERE id = v_cob), 'desconto_registra_quem_autorizou');
     PERFORM public.t_erro(format('UPDATE public.irpf_cobrancas SET desconto = 200 WHERE id = %L', v_cob), 'IR002', 'desconto_acima_do_limite_do_papel');
@@ -586,6 +588,45 @@ BEGIN
     PERFORM public.t_login('p1');
     PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_cliente_processos()') = 0, 'equipe_nao_usa_area_cliente');
     PERFORM public.t_erro('SELECT * FROM public.irpf_usuario_por_email(''ca@scont.test'')', '42501', 'equipe_nao_consulta_usuario_por_email');
+END $$;
+
+-- 13. Financeiro (Fase 5) ---------------------------------------------------------
+DO $$
+DECLARE pa UUID; v_ca UUID; v_cob UUID; v_ex INT;
+BEGIN
+    PERFORM public.t_super();
+    SELECT p.id, p.contribuinte_id, x.exercicio INTO pa, v_ca, v_ex FROM public.irpf_processos p
+        JOIN public.irpf_contribuintes c ON c.id = p.contribuinte_id JOIN public.irpf_exercicios x ON x.id = p.exercicio_id WHERE c.nome = 'Cliente A';
+    SELECT id INTO v_cob FROM public.irpf_cobrancas WHERE processo_id = pa LIMIT 1;
+
+    -- limite de desconto: só administrador altera; demais configs seguem com coordenador
+    PERFORM public.t_login('c0');
+    PERFORM public.t_erro($q$UPDATE public.irpf_config SET valor = '{"coordenador":100}'::jsonb WHERE chave = 'limites_desconto'$q$, '42501', 'coordenador_nao_define_proprio_limite');
+    PERFORM public.t_ok(public.t_rows($q$UPDATE public.irpf_config SET valor = '30'::jsonb WHERE chave = 'retencao_meses'$q$) = 1, 'coordenador_edita_outras_configs');
+    PERFORM public.t_login('a0');
+    PERFORM public.t_ok(public.t_rows($q$UPDATE public.irpf_config SET valor = '{"coordenador":5}'::jsonb WHERE chave = 'limites_desconto'$q$) = 1, 'admin_define_limites');
+
+    -- comprovante: só o cliente do processo, só em cobrança em aberto, só no caminho do próprio processo
+    PERFORM public.t_login('f0');
+    PERFORM public.t_ok(public.t_rows(format($q$UPDATE public.irpf_cobrancas SET status = 'faturado' WHERE id = %L$q$, v_cob)) = 1, 'financeiro_fatura');
+    PERFORM public.t_login('ca');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_cliente_enviar_comprovante(%L, %L)$q$, v_cob, v_ex || '/' || v_ca || '/' || gen_random_uuid() || '/comprovantes/x.pdf'), 'IR002', 'comprovante_de_outro_processo');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_cliente_enviar_comprovante(%L, %L)$q$, v_cob, v_ex || '/' || v_ca || '/' || pa || '/documentos/x.pdf'), 'IR002', 'comprovante_so_na_pasta_certa');
+    PERFORM public.irpf_cliente_enviar_comprovante(v_cob, v_ex || '/' || v_ca || '/' || pa || '/comprovantes/x.pdf');
+    PERFORM public.t_ok(public.t_cnt(format($q$SELECT 1 FROM public.irpf_cobrancas WHERE id = %L AND comprovante_path IS NOT NULL$q$, v_cob)) = 1, 'cliente_ve_comprovante_enviado');
+    PERFORM public.t_ok(public.t_rows(format($q$UPDATE public.irpf_cobrancas SET status = 'pago' WHERE id = %L$q$, v_cob)) = 0, 'cliente_nao_baixa_cobranca');
+    PERFORM public.t_login('cb');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_cliente_enviar_comprovante(%L, 'x')$q$, v_cob), '42501', 'outro_cliente_nao_envia_comprovante');
+    PERFORM public.t_login('f0');
+    PERFORM public.t_ok(public.t_rows(format($q$UPDATE public.irpf_cobrancas SET status = 'pago', valor_pago = 1000 WHERE id = %L$q$, v_cob)) = 1, 'financeiro_baixa');
+    PERFORM public.t_login('ca');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_cliente_enviar_comprovante(%L, %L)$q$, v_cob, v_ex || '/' || v_ca || '/' || pa || '/comprovantes/y.pdf'), 'IR002', 'cobranca_paga_nao_aceita_comprovante');
+
+    -- storage: cliente grava em comprovantes do próprio processo; não grava no de outro
+    PERFORM public.t_login('ca');
+    INSERT INTO storage.objects (bucket_id, name) VALUES ('irpf-documentos', v_ex || '/' || v_ca || '/' || pa || '/comprovantes/z.pdf');
+    PERFORM public.t_login('cb');
+    PERFORM public.t_erro(format($q$INSERT INTO storage.objects (bucket_id, name) VALUES ('irpf-documentos', %L)$q$, v_ex || '/' || v_ca || '/' || pa || '/comprovantes/w.pdf'), '42501', 'outro_cliente_nao_grava_comprovante');
 END $$;
 
 ROLLBACK;
