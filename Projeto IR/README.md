@@ -42,3 +42,10 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 - O cliente vê: etapa e andamento, checklist (envia/reenvia arquivo; vê o motivo de rejeição), arquivos entregues publicados (download assinado e auditado), aprovação da prévia na etapa 07, mensagens e honorários (somente leitura). Aceite do termo LGPD é exigido no primeiro acesso.
 - SQL: `_sql/schema_irpf_cliente.sql` (funções `irpf_cliente_*`, `irpf_aceitar_lgpd`, `irpf_usuario_por_email`).
 - Redirect URLs do Supabase Auth: a lista já tem `https://scontsolucoescontabeis.github.io/scont/**`, que cobre a página de definir senha. O convite só funciona depois que a pasta `Projeto IR/cliente/` estiver publicada (merge na main).
+
+## Fase 4 — elaboração, revisão, aprovação, transmissão e entrega (equipe)
+
+- Aba **Declaração e entrega**: resumo da elaboração (modelo, resultado, valor, cotas, débito automático — digitados do programa da Receita, sem cálculo), transmissão (nº do recibo e data/hora), arquivos (declaração, recibo, DARF, comprovante: anexar, baixar, publicar ao cliente, retirar) e registro de notificação ao cliente.
+- Aba **Revisão**: checklist de revisão gerado ao sair da etapa 05; revisor/coordenador/administrador marcam conforme/não conforme (com observação) e podem devolver à etapa 05.
+- **Resumo**: aceite de contratação, honorário (só financeiro/coordenação/administrador veem e criam) e registro de aprovação do cliente por outro canal.
+- Sem SQL novo: todos os gates já existiam no banco (Fase 1). Notificação ao cliente é registrada manualmente; o envio automático fica para a fase de comunicações.

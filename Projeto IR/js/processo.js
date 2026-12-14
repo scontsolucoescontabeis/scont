@@ -18,7 +18,7 @@ IRPF.Processo = {
 
     desenhar() {
         const p = this.p, c = p.irpf_contribuintes || {};
-        const abas = [['resumo', 'Resumo'], ['triagem', 'Triagem'], ['documentos', 'Documentos'], ['historico', 'Histórico e comentários']];
+        const abas = [['resumo', 'Resumo'], ['triagem', 'Triagem'], ['documentos', 'Documentos'], ['declaracao', 'Declaração e entrega'], ['revisao', 'Revisão'], ['historico', 'Histórico e comentários']];
         this.alvo.innerHTML = `
           <div class="cab"><button class="btn" id="voltarLista">← Processos</button></div>
           <div class="ficha"><h2>${IRPF.esc(c.nome)} <span class="chip chip-info">Exercício ${p.irpf_exercicios?.exercicio}</span>
@@ -38,7 +38,7 @@ IRPF.Processo = {
         document.getElementById('voltarLista').onclick = () => IRPF.mostrar('processos');
         this.alvo.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { this.aba = b.dataset.aba; this.desenhar(); });
         const area = document.getElementById('conteudoAba');
-        const f = { resumo: 'abaResumo', triagem: 'abaTriagem', documentos: 'abaDocumentos', historico: 'abaHistorico' }[this.aba];
+        const f = { resumo: 'abaResumo', triagem: 'abaTriagem', documentos: 'abaDocumentos', declaracao: 'abaDeclaracao', revisao: 'abaRevisao', historico: 'abaHistorico' }[this.aba];
         this[f](area).catch(e => { area.innerHTML = `<p class="vazio">${IRPF.esc(IRPF.erroTexto(e))}</p>`; });
     },
 
@@ -62,6 +62,7 @@ IRPF.Processo = {
             ${p.numero_recibo ? `<p>Recibo de entrega: <span class="mono">${IRPF.esc(p.numero_recibo)}</span></p>` : ''}
             <p style="font-size:12.5px;color:var(--muted)">As regras de passagem (documentos, revisão, aprovação do cliente, recibo) são verificadas no banco; se alguma não estiver satisfeita, a mensagem aparece aqui.</p>
           </div>`;
+        await this.blocosResumo(area);
         document.getElementById('btMover')?.addEventListener('click', () => this.mover());
         document.getElementById('btSituacao')?.addEventListener('click', () => this.situacao());
         document.getElementById('btResp')?.addEventListener('click', () => this.responsaveis());
