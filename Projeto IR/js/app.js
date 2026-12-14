@@ -142,6 +142,7 @@ window.IRPF = {
         IRPF.carregando(true);
         try {
             if (tela === 'contribuintes') await IRPF.Contribuintes.render(alvo);
+            else if (tela === 'painel') await IRPF.Painel.render(alvo);
             else if (tela === 'financeiro') await IRPF.Financeiro.render(alvo);
             else if (tela === 'equipe') await IRPF.Equipe.render(alvo);
             else if (tela === 'processo') await IRPF.Processo.render(alvo, arg);
@@ -188,4 +189,4 @@ window.IRPF = {
         IRPF.mostrar('processos');
     },
 };
-IRPF.Contribuintes = {}; IRPF.Processos = {}; IRPF.Processo = {}; IRPF.Equipe = {}; IRPF.Financeiro = {};
+IRPF.Contribuintes = {}; IRPF.Processos = {}; IRPF.Processo = {}; IRPF.Equipe = {}; IRPF.Financeiro = {}; IRPF.Painel = {};

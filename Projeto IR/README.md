@@ -57,3 +57,21 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 - Cliente: envia comprovante de pagamento (pasta `comprovantes/`, via `irpf_cliente_enviar_comprovante`); a baixa é sempre do financeiro.
 - SQL: `_sql/schema_irpf_financeiro.sql` (trigger que impede o coordenador de definir o próprio limite de desconto + RPC do comprovante) e `schema_irpf_storage.sql` atualizado (pasta `comprovantes`).
 - Mudança de comportamento: antes o coordenador podia editar `limites_desconto`; agora só o administrador.
+
+## Fase 6 — comunicações por e-mail (WhatsApp fica para depois)
+
+- Edge Function `irpf-lembretes` (supabase/functions) com dois modos: `cron` (diário) e `manual` (botão na aba **Comunicações** do processo; administrador/coordenador/atendimento). Todo envio ou falha entra em `irpf_comunicacoes` e os envios entram na auditoria.
+- O cron manda lembrete de pendência (processo “pendente do cliente”) e de honorários vencidos, **somente se a SCONT definir** `irpf_config.cadencia_lembretes` no formato `{"intervalo_dias": N, "maximo": M}`. Sem isso, nada é enviado.
+- O e-mail usa o novo tipo `irpf_comunicado` da função `enviar-email` (texto padronizado, sem CPF, valores ou senha).
+- Agendamento: `_sql/schema_irpf_cron.sql` (pg_cron, 11:30 UTC). WhatsApp não foi implementado: depende da escolha do canal (Meta oficial ou Evolution).
+- **Para entrar em produção:** deploy de `irpf-lembretes` e de `enviar-email` (novo tipo) e execução de `schema_irpf_cron.sql`.
+
+## Fase 7 — painel e relatório
+
+- Tela **Painel**: totais, processos por etapa, carga por preparador e fila por revisor, SLA/prazo vencidos, falhas de e-mail e, para quem tem acesso, resumo financeiro. Exporta CSV (sem CPF; células protegidas contra injeção de fórmula). Tudo lido pela RLS do usuário.
+
+## Fase 8 — pós-entrega
+
+- Aba **Pós-entrega** (a partir da etapa 09): situação da malha, restituição (lote e valor), cotas do imposto a pagar e abertura de **retificadora** (novo processo vinculado, original intacto). O cliente lê só o próprio processo; quem grava é a equipe com acesso de edição.
+- Sem SQL novo: as tabelas `irpf_pos_entrega` e `irpf_cotas` já tinham RLS (testes na seção 14).
+- Não implementado: clonar o processo para um novo exercício.

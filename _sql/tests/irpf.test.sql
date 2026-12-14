@@ -629,5 +629,41 @@ BEGIN
     PERFORM public.t_erro(format($q$INSERT INTO storage.objects (bucket_id, name) VALUES ('irpf-documentos', %L)$q$, v_ex || '/' || v_ca || '/' || pa || '/comprovantes/w.pdf'), '42501', 'outro_cliente_nao_grava_comprovante');
 END $$;
 
+-- 14. Comunicações e pós-entrega (Fases 6 e 8) -------------------------------------
+DO $$
+DECLARE pa UUID; pb UUID;
+BEGIN
+    PERFORM public.t_super();
+    SELECT p.id INTO pa FROM public.irpf_processos p JOIN public.irpf_contribuintes c ON c.id = p.contribuinte_id WHERE c.nome = 'Cliente A';
+    SELECT p.id INTO pb FROM public.irpf_processos p JOIN public.irpf_contribuintes c ON c.id = p.contribuinte_id WHERE c.nome = 'Cliente B';
+
+    -- pós-entrega e cotas: cliente só lê o próprio processo e nunca grava; equipe com acesso grava
+    PERFORM public.t_login('ca');
+    PERFORM public.t_erro(format($q$INSERT INTO public.irpf_pos_entrega (processo_id, malha_situacao) VALUES (%L, 'retida')$q$, pa), '42501', 'cliente_nao_grava_pos_entrega');
+    PERFORM public.t_erro(format($q$INSERT INTO public.irpf_cotas (processo_id, numero, valor) VALUES (%L, 1, 10)$q$, pa), '42501', 'cliente_nao_grava_cotas');
+    PERFORM public.t_login('a0');
+    PERFORM public.t_ok(public.t_rows(format($q$INSERT INTO public.irpf_pos_entrega (processo_id, malha_situacao) VALUES (%L, 'em_analise')$q$, pa)) = 1, 'admin_grava_pos_entrega');
+    PERFORM public.t_ok(public.t_rows(format($q$INSERT INTO public.irpf_cotas (processo_id, numero, valor) VALUES (%L, 1, 10)$q$, pa)) = 1, 'admin_grava_cota');
+    PERFORM public.t_erro(format($q$INSERT INTO public.irpf_cotas (processo_id, numero, valor) VALUES (%L, 13, 10)$q$, pa), '23514', 'cota_numero_limitado');
+    PERFORM public.t_login('ca');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_pos_entrega') = 1, 'cliente_le_o_proprio_pos_entrega');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_cotas') = 1, 'cliente_le_as_proprias_cotas');
+    PERFORM public.t_login('cb');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_pos_entrega') = 0, 'outro_cliente_nao_le_pos_entrega');
+    PERFORM public.t_login('s0');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_pos_entrega') = 0, 'sem_papel_nao_le_pos_entrega');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_comunicacoes') = 0, 'sem_papel_nao_le_comunicacoes');
+    PERFORM public.t_login('f0');
+    PERFORM public.t_erro(format($q$INSERT INTO public.irpf_cotas (processo_id, numero, valor) VALUES (%L, 2, 10)$q$, pa), '42501', 'financeiro_nao_edita_pos_entrega');
+
+    -- comunicações: cliente não vê o log nem registra; equipe com acesso registra só em seu nome
+    PERFORM public.t_login('ca');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_comunicacoes') = 0, 'cliente_nao_le_comunicacoes');
+    PERFORM public.t_erro(format($q$INSERT INTO public.irpf_comunicacoes (processo_id, canal, tipo, enviado_por) VALUES (%L, 'email', 'aviso', auth.uid())$q$, pa), '42501', 'cliente_nao_registra_comunicacao');
+    PERFORM public.t_login('a0');
+    PERFORM public.t_ok(public.t_rows(format($q$INSERT INTO public.irpf_comunicacoes (processo_id, canal, tipo, enviado_por) VALUES (%L, 'email', 'aviso', auth.uid())$q$, pa)) = 1, 'admin_registra_comunicacao');
+    PERFORM public.t_erro(format($q$INSERT INTO public.irpf_comunicacoes (processo_id, canal, tipo, enviado_por) VALUES (%L, 'sms', 'aviso', auth.uid())$q$, pa), '23514', 'canal_invalido_recusado');
+END $$;
+
 ROLLBACK;
 SELECT 'IRPF: todos os testes passaram' AS resultado;
