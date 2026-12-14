@@ -21,3 +21,11 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 - Mudança de etapa/situação/aprovação só por RPC (`irpf_mudar_etapa`, `irpf_mudar_situacao`, `irpf_aprovar_previa`); erro `IR001` = gate, `IR002` = regra.
 - Storage sem SELECT para `authenticated`: download só pela Edge Function (audita + URL assinada ≤ 10 min).
 - Valores legais/comerciais ficam NULL ("aguardando definição") em `irpf_exercicios`, `irpf_config`, `irpf_honorarios_tabela`.
+
+## Fase 2 — front da equipe
+
+- Tela `Projeto IR/index.html` (padrão visual e guard do portal): **Processos** (kanban por etapa / lista, filtros), **Contribuintes** (CPF mascarado, dependentes, procuração e-CAC) e **detalhe do processo** (resumo, mover etapa, situação, responsáveis, triagem, checklist/documentos, histórico e comentários).
+- Nova migration: `_sql/schema_irpf_front.sql` (`irpf_listar_equipe`, nomes para os seletores). Rodar depois dos 6 anteriores.
+- Gates não satisfeitos aparecem com a mensagem do banco; admin/coordenador podem autorizar exceção (motivo obrigatório, auditada).
+- Download/visualização de arquivos NÃO existe ainda (depende da Edge Function de URL assinada).
+- Área do cliente (login próprio) fica para a Fase 3.
