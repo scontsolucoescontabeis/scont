@@ -547,5 +547,20 @@ BEGIN
     PERFORM public.t_ok(public.t_rows($q$DELETE FROM storage.objects WHERE bucket_id = 'irpf-documentos'$q$) = 0, 'cliente_nao_apaga_objeto');
 END $$;
 
+-- 11. RPCs de apoio ao front ---------------------------------------------------
+DO $$
+BEGIN
+    PERFORM public.t_login('p1');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_listar_equipe()') >= 1, 'equipe_lista_para_membro');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_listar_candidatos()') = 0, 'candidatos_so_admin');
+    PERFORM public.t_login('ca');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_listar_equipe()') = 0, 'cliente_nao_lista_equipe');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_listar_candidatos()') = 0, 'cliente_nao_lista_candidatos');
+    PERFORM public.t_login('s0');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_listar_equipe()') = 0, 'sem_papel_nao_lista_equipe');
+    PERFORM public.t_login('a0');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_listar_candidatos()') >= 0, 'admin_chama_candidatos');
+END $$;
+
 ROLLBACK;
 SELECT 'IRPF: todos os testes passaram' AS resultado;

@@ -142,6 +142,7 @@ window.IRPF = {
         IRPF.carregando(true);
         try {
             if (tela === 'contribuintes') await IRPF.Contribuintes.render(alvo);
+            else if (tela === 'equipe') await IRPF.Equipe.render(alvo);
             else if (tela === 'processo') await IRPF.Processo.render(alvo, arg);
             else await IRPF.Processos.render(alvo);
         } catch (e) {
@@ -181,7 +182,8 @@ window.IRPF = {
         if (equipe.error) IRPF.aviso('Lista da equipe indisponível: rode _sql/schema_irpf_front.sql no Supabase.');
         const aberto = IRPF.exercicios.find(x => x.status === 'aberto') || IRPF.exercicios[0];
         IRPF.exercicioId = aberto ? aberto.id : null;
+        document.getElementById('menuEquipe').hidden = IRPF.papel !== 'administrador';
         IRPF.mostrar('processos');
     },
 };
-IRPF.Contribuintes = {}; IRPF.Processos = {}; IRPF.Processo = {};
+IRPF.Contribuintes = {}; IRPF.Processos = {}; IRPF.Processo = {}; IRPF.Equipe = {};

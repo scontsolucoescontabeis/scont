@@ -70,6 +70,12 @@ IRPF.Contribuintes = {
             c = r.data; deps = d.data || [];
         }
         const empresas = await this.carregarEmpresas();
+        let banco = null, bancoVisivel = false;
+        if (id) {
+            const r = await IRPF.sb.from('irpf_dados_bancarios').select('*').eq('contribuinte_id', id).maybeSingle();
+            bancoVisivel = !r.error; banco = r.data;      // erro de permissão = papel sem acesso: a seção some
+        } else bancoVisivel = IRPF.podeEditarContribuinte();
+        const bk = banco || {};
         const ro = IRPF.podeEditarContribuinte() ? '' : 'disabled';
         const html = `<div class="form-grade">
             ${IRPF.campo('Nome completo', 'nome', c.nome, { obrigatorio: true, largo: true, extra: ro })}
@@ -84,12 +90,19 @@ IRPF.Contribuintes = {
             <div class="campo largo"><label for="c_observacoes">Observações</label><textarea id="c_observacoes" name="observacoes" rows="3" ${ro}>${IRPF.esc(c.observacoes || '')}</textarea></div>
             <p class="largo" style="grid-column:1/-1;font-size:12.5px;color:var(--muted);margin:0">Nunca registre a senha do gov.br. A procuração eletrônica guarda apenas situação e validade.</p>
           </div>
+          ${bancoVisivel ? `<h3 style="margin-top:18px">Dados bancários (restituição)</h3><div class="form-grade">
+            ${IRPF.campo('Banco', 'banco', bk.banco || '', { extra: ro })}
+            ${IRPF.campo('Agência', 'agencia', bk.agencia || '', { extra: ro })}
+            ${IRPF.campo('Conta', 'conta', bk.conta || '', { extra: ro })}
+            ${IRPF.selecao('Tipo de conta', 'tipo_conta', [['corrente', 'Corrente'], ['poupanca', 'Poupança'], ['pagamento', 'Pagamento']], bk.tipo_conta || '', { vazio: 'Não informado' })}
+            ${IRPF.campo('Chave PIX', 'chave_pix', bk.chave_pix || '', { largo: true, extra: ro })}</div>
+            <p style="font-size:12.5px;color:var(--muted)">Dados bancários ficam mascarados na auditoria e só aparecem para quem tem acesso ao contribuinte.</p>` : ''}
           ${id ? `<h3 style="margin-top:18px">Dependentes</h3><div id="listaDeps">${this.htmlDeps(deps)}</div>
             ${IRPF.podeEditarContribuinte() ? '<button type="button" class="btn btn-mini" id="addDep">+ Dependente</button>' : ''}` : ''}`;
 
         const salvo = await IRPF.dialogo(id ? 'Contribuinte' : 'Novo contribuinte', html, {
             ok: IRPF.podeEditarContribuinte() ? 'Salvar' : 'Fechar',
-            aoAbrir: dlg => { const b = dlg.querySelector('#addDep'); if (b) b.onclick = () => this.novoDep(id, dlg); },
+            aoAbrir: dlg => { const b = dlg.querySelector('#addDep'); if (b) b.onclick = () => this.novoDep(id, dlg); if (id) this.listarDeps(id, dlg); },
             aoEnviar: async form => {
                 if (!IRPF.podeEditarContribuinte()) return true;
                 const f = Object.fromEntries(new FormData(form));
@@ -102,39 +115,70 @@ IRPF.Contribuintes = {
                     procuracao_status: f.procuracao_status, procuracao_validade: f.procuracao_validade || null,
                     observacoes: f.observacoes.trim() || null,
                 };
-                const q = id ? IRPF.sb.from('irpf_contribuintes').update(reg).eq('id', id)
-                             : IRPF.sb.from('irpf_contribuintes').insert({ ...reg, criado_por: IRPF.uid });
-                const { error } = await q;
-                if (error) throw error;
+                let cid = id;
+                if (id) {
+                    const { error } = await IRPF.sb.from('irpf_contribuintes').update(reg).eq('id', id);
+                    if (error) throw error;
+                } else {
+                    const { data, error } = await IRPF.sb.from('irpf_contribuintes').insert({ ...reg, criado_por: IRPF.uid }).select('id').single();
+                    if (error) throw error;
+                    cid = data.id;
+                }
+                if (bancoVisivel && (f.banco || f.agencia || f.conta || f.chave_pix || banco)) {
+                    const { error } = await IRPF.sb.from('irpf_dados_bancarios').upsert({
+                        contribuinte_id: cid, banco: f.banco.trim() || null, agencia: f.agencia.trim() || null, conta: f.conta.trim() || null,
+                        tipo_conta: f.tipo_conta || null, chave_pix: f.chave_pix.trim() || null }, { onConflict: 'contribuinte_id' });
+                    if (error) throw error;
+                }
                 IRPF.avisar('Contribuinte salvo.');
             },
         });
         if (salvo) IRPF.mostrar('contribuintes');
     },
 
-    async novoDep(contribuinteId, dlgPai) {
-        await IRPF.dialogo('Novo dependente', `<div class="form-grade">
-            ${IRPF.campo('Nome', 'nome', '', { obrigatorio: true, largo: true })}
-            ${IRPF.campo('CPF (opcional)', 'cpf', '', { extra: 'inputmode="numeric" maxlength="14"' })}
-            ${IRPF.campo('Parentesco', 'parentesco', '')}
-            ${IRPF.campo('Nascimento', 'data_nascimento', '', { tipo: 'date' })}</div>`, {
+    async depForm(contribuinteId, dep, dlgPai) {
+        const d = dep || { nome: '', cpf: '', parentesco: '', data_nascimento: '' };
+        await IRPF.dialogo(dep ? 'Editar dependente' : 'Novo dependente', `<div class="form-grade">
+            ${IRPF.campo('Nome', 'nome', d.nome, { obrigatorio: true, largo: true })}
+            ${IRPF.campo('CPF (opcional)', 'cpf', IRPF.fmtCpf(d.cpf || ''), { extra: 'inputmode="numeric" maxlength="14"' })}
+            ${IRPF.campo('Parentesco', 'parentesco', d.parentesco || '')}
+            ${IRPF.campo('Nascimento', 'data_nascimento', d.data_nascimento || '', { tipo: 'date' })}</div>`, {
             aoEnviar: async form => {
                 const f = Object.fromEntries(new FormData(form));
                 IRPF.erroCampo(form, 'cpf', '');
                 if (f.cpf.trim() && !IRPF.cpfValido(f.cpf)) { IRPF.erroCampo(form, 'cpf', 'CPF inválido'); return false; }
-                const { error } = await IRPF.sb.from('irpf_dependentes').insert({
-                    contribuinte_id: contribuinteId, nome: f.nome.trim(), cpf: IRPF.soDigitos(f.cpf) || null,
-                    parentesco: f.parentesco.trim() || null, data_nascimento: f.data_nascimento || null });
+                const reg = { nome: f.nome.trim(), cpf: IRPF.soDigitos(f.cpf) || null,
+                    parentesco: f.parentesco.trim() || null, data_nascimento: f.data_nascimento || null };
+                const { error } = dep
+                    ? await IRPF.sb.from('irpf_dependentes').update(reg).eq('id', dep.id)
+                    : await IRPF.sb.from('irpf_dependentes').insert({ ...reg, contribuinte_id: contribuinteId });
                 if (error) throw error;
             },
         });
+        await this.listarDeps(contribuinteId, dlgPai);
+    },
+    novoDep(contribuinteId, dlgPai) { return this.depForm(contribuinteId, null, dlgPai); },
+
+    async listarDeps(contribuinteId, dlg) {
         const { data } = await IRPF.sb.from('irpf_dependentes').select('*').eq('contribuinte_id', contribuinteId).eq('ativo', true).order('nome');
-        dlgPai.querySelector('#listaDeps').innerHTML = this.htmlDeps(data || []);
+        const alvo = dlg.querySelector('#listaDeps');
+        alvo.innerHTML = this.htmlDeps(data || []);
+        alvo.querySelectorAll('[data-dep]').forEach(b => b.onclick = async () => {
+            const dep = data.find(x => x.id === b.dataset.dep);
+            if (b.dataset.ac === 'editar') return this.depForm(contribuinteId, dep, dlg);
+            if (!await IRPF.confirmar(`Remover o dependente ${dep.nome}?`, 'Remover')) return;
+            const { error } = await IRPF.sb.from('irpf_dependentes').update({ ativo: false }).eq('id', dep.id);   // desativa; nada é apagado
+            if (error) return IRPF.falha(error);
+            this.listarDeps(contribuinteId, dlg);
+        });
     },
 
     htmlDeps(deps) {
         if (!deps.length) return '<p class="vazio" style="padding:8px">Nenhum dependente.</p>';
+        const pode = IRPF.podeEditarContribuinte();
         return deps.map(d => `<div class="doc"><div><strong>${IRPF.esc(d.nome)}</strong>
-            <small>${IRPF.esc(d.parentesco || '—')} · ${d.cpf ? IRPF.mascararCpf(d.cpf) : 'sem CPF'} · ${IRPF.fmtData(d.data_nascimento)}</small></div></div>`).join('');
+            <small>${IRPF.esc(d.parentesco || '—')} · ${d.cpf ? IRPF.mascararCpf(d.cpf) : 'sem CPF'} · ${IRPF.fmtData(d.data_nascimento)}</small></div>
+            ${pode ? `<div class="acoes"><button type="button" class="btn btn-mini" data-dep="${d.id}" data-ac="editar">Editar</button>
+              <button type="button" class="btn btn-mini btn-perigo" data-dep="${d.id}" data-ac="remover">Remover</button></div>` : ''}</div>`).join('');
     },
 };

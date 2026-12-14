@@ -192,12 +192,12 @@ IRPF.Processo = {
                 ${d.arquivo_path ? `<small>Arquivo enviado em ${IRPF.fmtDataHora(d.enviado_em)}</small>` : ''}
                 ${d.motivo_rejeicao ? `<small>Motivo da rejeição: ${IRPF.esc(d.motivo_rejeicao)}</small>` : ''}
                 ${d.justificativa_na ? `<small>Justificativa: ${IRPF.esc(d.justificativa_na)}</small>` : ''}</div>
-              <div class="acoes">${editavel ? `
+              <div class="acoes">${d.arquivo_path ? '<button class="btn btn-mini" data-ac="baixar">Baixar</button>' : ''}${editavel ? `
                 <button class="btn btn-mini" data-ac="enviar">${d.arquivo_path ? 'Substituir arquivo' : 'Anexar arquivo'}</button>
                 ${d.status === 'recebido' ? '<button class="btn btn-mini" data-ac="aceitar">Aceitar</button><button class="btn btn-mini btn-perigo" data-ac="rejeitar">Rejeitar</button>' : ''}
                 ${['pendente', 'rejeitado'].includes(d.status) ? '<button class="btn btn-mini" data-ac="na">Não se aplica</button>' : ''}` : ''}</div></div>`;
           }).join('')}
-          <p style="font-size:12.5px;color:var(--muted);margin:10px 0 0">A visualização/baixa dos arquivos será liberada na fase da função segura de download (URL assinada de curta duração e com auditoria).</p></div>`;
+          <p style="font-size:12.5px;color:var(--muted);margin:10px 0 0">O download gera um link que expira em poucos minutos, e cada acesso fica registrado na auditoria.</p></div>`;
         area.querySelectorAll('.doc [data-ac]').forEach(b => b.onclick = () => this.acaoDoc(b.closest('.doc').dataset.id, b.dataset.ac, data));
     },
 
@@ -207,6 +207,16 @@ IRPF.Processo = {
             const { error } = await IRPF.sb.from('irpf_processo_documentos').update(campos).eq('id', id);
             if (error) throw error;
         };
+        if (ac === 'baixar') {
+            const { data, error } = await IRPF.sb.functions.invoke('irpf-url-assinada', { body: { documento_id: id } });
+            if (error) {
+                let msg = error.message;
+                try { msg = (await error.context.json()).erro || msg; } catch { /* sem corpo */ }
+                return IRPF.avisar(msg, 'erro');
+            }
+            window.open(data.url, '_blank', 'noopener');
+            return;
+        }
         if (ac === 'aceitar') { try { await atualizar({ status: 'aceito' }); this.desenhar(); } catch (e) { IRPF.falha(e); } return; }
         const pedir = (titulo, rotulo, chave) => IRPF.dialogo(titulo, `<div class="campo"><label for="c_t">${rotulo} *</label><textarea id="c_t" name="t" rows="3" required></textarea></div>`, {
             aoEnviar: async form => { const v = form.t.value.trim(); if (!v) return false; await atualizar({ status: chave === 'motivo_rejeicao' ? 'rejeitado' : 'nao_se_aplica', [chave]: v }); } });

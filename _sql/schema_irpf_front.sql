@@ -15,3 +15,20 @@ SET search_path = public, pg_temp AS $$
 $$;
 REVOKE EXECUTE ON FUNCTION public.irpf_listar_equipe() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.irpf_listar_equipe() TO authenticated;
+
+-- Candidatos à equipe IRPF: usuários aprovados com a ferramenta liberada. Só administrador.
+CREATE OR REPLACE FUNCTION public.irpf_listar_candidatos()
+RETURNS TABLE (user_id UUID, nome TEXT, email TEXT, papel TEXT, ativo BOOLEAN)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+    SELECT u.id, COALESCE(NULLIF(trim(s.nome), ''), split_part(u.email, '@', 1)), u.email, m.papel, m.ativo
+    FROM public.solicitacoes_acesso s
+    JOIN auth.users u ON lower(u.email) = lower(s.email)
+    JOIN public.usuario_ferramentas uf ON uf.usuario_id = s.id
+    JOIN public.ferramentas f ON f.id = uf.ferramenta_id AND f.ativa AND f.url_base = './Projeto IR/index.html'
+    LEFT JOIN public.irpf_membros m ON m.user_id = u.id
+    WHERE s.status = 'aprovado' AND public.irpf_papel() = 'administrador'
+    ORDER BY 2;
+$$;
+REVOKE EXECUTE ON FUNCTION public.irpf_listar_candidatos() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.irpf_listar_candidatos() TO authenticated;
