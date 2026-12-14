@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#8B3A3A">
+  <link rel="icon" type="image/x-icon" href="../../assets/favicon.ico" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="../css/irpf.css" /><link rel="stylesheet" href="../css/cliente.css" />
+  <script src="../../supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><title>Definir senha — IRPF — SCONT</title></head>
+<body class="cli"><div class="cli-login"><div class="cartao">
+  <img src="https://scontdf.com.br/wp-content/uploads/2019/11/logo-scont-1024x363.png" alt="SCONT">
+  <h2>Defina a sua senha</h2>
+  <div id="alerta" class="cli-alerta" role="alert" hidden></div>
+  <p id="verificando">Verificando o link…</p>
+  <form id="formSenha" hidden><div class="campo"><label for="nova">Nova senha (mínimo 8 caracteres)</label><input id="nova" type="password" required minlength="8" autocomplete="new-password"></div>
+    <div class="campo"><label for="conf">Confirmar senha</label><input id="conf" type="password" required minlength="8" autocomplete="new-password"></div>
+    <button class="btn btn-primario" type="submit" id="btnSalvar">Salvar senha</button></form>
+  <p id="pronto" hidden>Senha definida. <a href="index.html">Entrar na área do cliente</a></p>
+  <p id="invalido" hidden>Este link expirou ou já foi usado. <a href="index.html">Peça um novo em “Primeiro acesso ou esqueci a senha”.</a></p>
+</div></div>
+<script src="js/definir-senha.js"></script></body></html>

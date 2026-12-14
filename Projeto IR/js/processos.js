@@ -1,0 +1,111 @@
+// IRPF — kanban de processos por etapa e criação de processo.
+IRPF.Processos = {
+    itens: [], visao: 'kanban',
+
+    async render(alvo) {
+        if (!IRPF.exercicios.length) {
+            alvo.innerHTML = '<p class="vazio">Nenhum exercício cadastrado. O exercício é parametrizado no banco (irpf_exercicios).</p>';
+            return;
+        }
+        const ex = IRPF.exercicios.find(x => x.id === IRPF.exercicioId);
+        IRPF.aviso(ex && ex.aguardando_in_rfb ? `Exercício ${ex.exercicio}: aguardando a Instrução Normativa da RFB — datas, lotes e limites ainda não parametrizados.` : '');
+        const { data, error } = await IRPF.sb.from('irpf_processos')
+            .select('*, irpf_contribuintes(nome, cpf)').eq('exercicio_id', IRPF.exercicioId).order('created_at', { ascending: false });
+        if (error) throw error;
+        this.itens = data || [];
+
+        const exOps = IRPF.exercicios.map(x => `<option value="${x.id}" ${x.id === IRPF.exercicioId ? 'selected' : ''}>Exercício ${x.exercicio}</option>`).join('');
+        const prepOps = IRPF.equipe.map(m => `<option value="${m.user_id}">${IRPF.esc(m.nome)}</option>`).join('');
+        alvo.innerHTML = `
+          <div class="cab"><h2>Processos<span class="sub">Pipeline da declaração, da captação à conclusão</span></h2>
+            ${IRPF.podeCriarProcesso() ? '<button class="btn btn-primario" id="novoProc">+ Novo processo</button>' : ''}</div>
+          <div class="filtros">
+            <select id="fEx" aria-label="Exercício">${exOps}</select>
+            <input class="busca" id="fBusca" type="search" placeholder="Buscar por nome do contribuinte" aria-label="Buscar processo">
+            <select id="fPrep" aria-label="Preparador"><option value="">Todos os preparadores</option>${prepOps}</select>
+            <select id="fSit" aria-label="Situação"><option value="">Todas as situações</option>
+              ${Object.entries(IRPF.SITUACOES).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
+            <select id="fVisao" aria-label="Visão"><option value="kanban">Kanban</option><option value="lista">Lista</option></select>
+          </div>
+          <div id="areaProc"></div>`;
+        document.getElementById('novoProc')?.addEventListener('click', () => this.novo());
+        document.getElementById('fEx').onchange = e => { IRPF.exercicioId = e.target.value; IRPF.mostrar('processos'); };
+        ['fBusca', 'fPrep', 'fSit'].forEach(i => document.getElementById(i).addEventListener('input', () => this.desenhar()));
+        document.getElementById('fVisao').onchange = e => { this.visao = e.target.value; this.desenhar(); };
+        document.getElementById('fVisao').value = this.visao;
+        this.desenhar();
+    },
+
+    filtrados() {
+        const q = document.getElementById('fBusca').value.trim().toLowerCase();
+        const prep = document.getElementById('fPrep').value, sit = document.getElementById('fSit').value;
+        return this.itens.filter(p =>
+            (!q || (p.irpf_contribuintes?.nome || '').toLowerCase().includes(q)) &&
+            (!prep || p.preparador_id === prep) && (!sit || p.situacao === sit));
+    },
+
+    slaVencido(p) {
+        return p.situacao === 'ativo' && !p.concluido_em && p.sla_vence_em && new Date(p.sla_vence_em) < new Date();
+    },
+    chipCompl(p) {
+        if (!p.complexidade) return '';
+        const cls = { baixa: 'ok', media: 'atencao', alta: 'critico' }[p.complexidade];
+        return `<span class="chip chip-${cls}">Complexidade ${p.complexidade}</span>`;
+    },
+
+    desenhar() {
+        const area = document.getElementById('areaProc'), itens = this.filtrados();
+        if (this.visao === 'lista') {
+            area.innerHTML = `<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Contribuinte</th><th>Etapa</th><th>Situação</th><th>Preparador</th><th>Prazo interno</th><th>SLA</th></tr></thead><tbody>
+              ${itens.length ? itens.map(p => `<tr class="clicavel" data-id="${p.id}">
+                <td><strong>${IRPF.esc(p.irpf_contribuintes?.nome)}</strong> ${this.chipCompl(p)}</td>
+                <td>${IRPF.esc(IRPF.etapaNome(p.etapa_atual))}</td>
+                <td>${IRPF.esc(IRPF.SITUACOES[p.situacao])}</td>
+                <td>${IRPF.esc(IRPF.nomeEquipe(p.preparador_id))}</td>
+                <td>${IRPF.fmtData(p.prazo_interno)}</td>
+                <td>${this.slaVencido(p) ? '<span class="chip chip-critico">Vencido</span>' : (p.sla_vence_em ? IRPF.fmtDataHora(p.sla_vence_em) : '—')}</td></tr>`).join('')
+                : '<tr><td colspan="6" class="vazio">Nenhum processo encontrado.</td></tr>'}</tbody></table></div>`;
+        } else {
+            area.innerHTML = `<div class="kanban">${IRPF.etapas.map(e => {
+                const col = itens.filter(p => p.etapa_atual === e.codigo);
+                return `<section class="coluna" aria-label="${IRPF.esc(e.nome)}"><h3><span>${String(e.codigo).padStart(2, '0')} · ${IRPF.esc(e.nome)}</span><small>${col.length}</small></h3>
+                  <div class="cards">${col.map(p => `<button class="card-proc${this.slaVencido(p) ? ' sla-vencido' : ''}${p.situacao === 'pendente_cliente' ? ' pausado' : ''}" data-id="${p.id}">
+                    <strong>${IRPF.esc(p.irpf_contribuintes?.nome)}</strong>
+                    <span class="meta">${IRPF.esc(IRPF.nomeEquipe(p.preparador_id))}${p.prazo_interno ? ' · prazo ' + IRPF.fmtData(p.prazo_interno) : ''}</span><br>
+                    ${this.chipCompl(p)}${p.situacao !== 'ativo' ? `<span class="chip chip-neutro">${IRPF.esc(IRPF.SITUACOES[p.situacao])}</span>` : ''}
+                    ${this.slaVencido(p) ? '<span class="chip chip-critico">SLA vencido</span>' : ''}
+                    ${p.prioridade === 'urgente' || p.prioridade === 'alta' ? `<span class="chip chip-atencao">${IRPF.esc(IRPF.PRIORIDADES[p.prioridade])}</span>` : ''}
+                  </button>`).join('')}</div></section>`;
+            }).join('')}</div>`;
+        }
+        area.querySelectorAll('[data-id]').forEach(el => el.onclick = () => IRPF.mostrar('processo', el.dataset.id));
+    },
+
+    async novo() {
+        const { data: contr, error } = await IRPF.sb.from('irpf_contribuintes_lista').select('id, nome, cpf_mascarado').eq('ativo', true).order('nome');
+        if (error) return IRPF.falha(error);
+        if (!contr.length) return IRPF.avisar('Cadastre um contribuinte antes de abrir o processo.', 'erro');
+        const preps = IRPF.equipe.filter(m => ['preparador', 'coordenador', 'administrador'].includes(m.papel));
+        const tipos = Object.entries(IRPF.TIPOS).filter(([k]) => k !== 'ajuste_retificadora');   // retificadora nasce de um processo transmitido
+        const html = `<div class="form-grade">
+            ${IRPF.selecao('Contribuinte', 'contribuinte_id', contr.map(c => [c.id, `${c.nome} — ${c.cpf_mascarado}`]), '', { largo: true })}
+            ${IRPF.selecao('Tipo de declaração', 'tipo_declaracao', tipos, 'ajuste_original')}
+            ${IRPF.selecao('Preparador', 'preparador_id', preps.map(m => [m.user_id, m.nome]), '', { vazio: 'A definir' })}
+            ${IRPF.selecao('Prioridade', 'prioridade', Object.entries(IRPF.PRIORIDADES), 'normal')}
+            ${IRPF.campo('Prazo interno', 'prazo_interno', '', { tipo: 'date' })}</div>`;
+        const ok = await IRPF.dialogo('Novo processo', html, {
+            ok: 'Abrir processo',
+            aoEnviar: async form => {
+                const f = Object.fromEntries(new FormData(form));
+                const { data, error } = await IRPF.sb.from('irpf_processos').insert({
+                    contribuinte_id: f.contribuinte_id, exercicio_id: IRPF.exercicioId, tipo_declaracao: f.tipo_declaracao,
+                    preparador_id: f.preparador_id || null, prioridade: f.prioridade, prazo_interno: f.prazo_interno || null,
+                    criado_por: IRPF.uid }).select('id').single();
+                if (error) throw error;
+                IRPF.avisar('Processo aberto na etapa 01.');
+                this._novoId = data.id;
+            },
+        });
+        if (ok && this._novoId) IRPF.mostrar('processo', this._novoId);
+    },
+};

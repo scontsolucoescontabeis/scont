@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#8B3A3A">
+  <link rel="icon" type="image/x-icon" href="../../assets/favicon.ico" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="../css/irpf.css" /><link rel="stylesheet" href="../css/cliente.css" />
+  <script src="../../supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><title>IRPF — Área do Cliente — SCONT</title></head>
+<body class="cli"><div class="cli-login"><div class="cartao">
+  <img src="https://scontdf.com.br/wp-content/uploads/2019/11/logo-scont-1024x363.png" alt="SCONT">
+  <h2>Imposto de Renda — Área do Cliente</h2>
+  <div id="alerta" class="cli-alerta" role="alert" hidden></div>
+  <form id="formLogin"><div class="campo"><label for="email">E-mail</label><input id="email" type="email" required autocomplete="email"></div>
+    <div class="campo"><label for="senha">Senha</label><input id="senha" type="password" required autocomplete="current-password"></div>
+    <button class="btn btn-primario" type="submit" id="btnEntrar">Entrar</button></form>
+  <p style="text-align:center;margin:14px 0 0"><button class="btn btn-mini" id="btnEsqueci" type="button">Primeiro acesso ou esqueci a senha</button></p>
+  <p style="font-size:12.5px;color:var(--muted);text-align:center;margin:14px 0 0">O acesso é liberado pela SCONT. A SCONT nunca pede a sua senha do gov.br.</p>
+</div></div>
+<script src="js/login.js"></script></body></html>

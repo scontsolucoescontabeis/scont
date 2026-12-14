@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#8B3A3A" />
+  <title>IRPF — Declaração de Imposto de Renda — Scont</title>
+  <link rel="icon" type="image/x-icon" href="../assets/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32x32.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" />
+  <link rel="stylesheet" href="css/irpf.css" />
+  <script src="../supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../portal-auth-guard.js"></script>
+</head>
+<body>
+<div id="authOverlay" role="status" style="position:fixed;inset:0;background:#FAF8F3;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;">
+  <div style="font-size:40px;" aria-hidden="true">🔐</div>
+  <p style="font-family:sans-serif;color:#8B3A3A;font-weight:600;font-size:15px;">Verificando acesso…</p>
+</div>
+<a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="https://scontdf.com.br/wp-content/uploads/2019/11/logo-scont-1024x363.png" alt="SCONT" width="140" height="50">
+      <h1>IRPF</h1>
+      <p>Declaração de Imposto de Renda</p>
+    </div>
+    <nav class="menu" aria-label="Principal">
+      <button class="menu-item" data-tela="processos"><span aria-hidden="true">🗂️</span> <span>Processos</span></button>
+      <button class="menu-item" data-tela="painel"><span aria-hidden="true">📊</span> <span>Painel</span></button>
+      <button class="menu-item" data-tela="contribuintes"><span aria-hidden="true">👤</span> <span>Contribuintes</span></button>
+      <button class="menu-item" data-tela="financeiro" id="menuFinanceiro" hidden><span aria-hidden="true">💰</span> <span>Financeiro</span></button>
+      <button class="menu-item" data-tela="equipe" id="menuEquipe" hidden><span aria-hidden="true">👥</span> <span>Equipe</span></button>
+    </nav>
+    <div class="sidebar-footer">
+      <p class="papel" id="papelAtual"></p>
+      <button class="btn-voltar" onclick="window.location.href='../portal.html'"><span aria-hidden="true">🏠</span> <span>Voltar ao Portal</span></button>
+    </div>
+  </aside>
+
+  <main class="main" id="conteudo" tabindex="-1">
+    <div id="aviso" class="aviso" role="status" hidden></div>
+    <div id="carregando" class="carregando" role="status" hidden>Carregando…</div>
+    <section id="tela" aria-live="polite"></section>
+  </main>
+</div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script src="js/app.js"></script>
+<script src="js/contribuintes.js"></script>
+<script src="js/equipe.js"></script>
+<script src="js/financeiro.js"></script>
+<script src="js/processos.js"></script>
+<script src="js/processo.js"></script>
+<script src="js/fase4.js"></script>
+<script src="js/fase6.js"></script>
+<script src="js/painel.js"></script>
+<script>IRPF.iniciar();</script>
+</body>
+</html>
