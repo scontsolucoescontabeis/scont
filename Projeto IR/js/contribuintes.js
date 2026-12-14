@@ -97,12 +97,16 @@ IRPF.Contribuintes = {
             ${IRPF.selecao('Tipo de conta', 'tipo_conta', [['corrente', 'Corrente'], ['poupanca', 'Poupança'], ['pagamento', 'Pagamento']], bk.tipo_conta || '', { vazio: 'Não informado' })}
             ${IRPF.campo('Chave PIX', 'chave_pix', bk.chave_pix || '', { largo: true, extra: ro })}</div>
             <p style="font-size:12.5px;color:var(--muted)">Dados bancários ficam mascarados na auditoria e só aparecem para quem tem acesso ao contribuinte.</p>` : ''}
+          ${id && IRPF.podeEditarContribuinte() ? `<h3 style="margin-top:18px">Área do cliente</h3>
+            <p style="margin:0 0 8px">${c.user_id ? '<span class="chip chip-ok">Acesso liberado</span>' : '<span class="chip chip-neutro">Sem acesso</span>'}
+              O cliente entra com login próprio, separado do Portal SCONT.</p>
+            <button type="button" class="btn btn-mini" id="btnConvite" ${c.email ? '' : 'disabled title="Cadastre o e-mail e salve antes"'}>${c.user_id ? 'Reenviar link de acesso' : 'Enviar convite por e-mail'}</button>` : ''}
           ${id ? `<h3 style="margin-top:18px">Dependentes</h3><div id="listaDeps">${this.htmlDeps(deps)}</div>
             ${IRPF.podeEditarContribuinte() ? '<button type="button" class="btn btn-mini" id="addDep">+ Dependente</button>' : ''}` : ''}`;
 
         const salvo = await IRPF.dialogo(id ? 'Contribuinte' : 'Novo contribuinte', html, {
             ok: IRPF.podeEditarContribuinte() ? 'Salvar' : 'Fechar',
-            aoAbrir: dlg => { const b = dlg.querySelector('#addDep'); if (b) b.onclick = () => this.novoDep(id, dlg); if (id) this.listarDeps(id, dlg); },
+            aoAbrir: dlg => { const b = dlg.querySelector('#addDep'); if (b) b.onclick = () => this.novoDep(id, dlg); if (id) this.listarDeps(id, dlg); const cv = dlg.querySelector('#btnConvite'); if (cv) cv.onclick = () => this.convidar(id, cv); },
             aoEnviar: async form => {
                 if (!IRPF.podeEditarContribuinte()) return true;
                 const f = Object.fromEntries(new FormData(form));
@@ -134,6 +138,20 @@ IRPF.Contribuintes = {
             },
         });
         if (salvo) IRPF.mostrar('contribuintes');
+    },
+
+    async convidar(id, btn) {
+        if (!await IRPF.confirmar('Enviar ao cliente um e-mail com o link para criar a senha da área do cliente?', 'Enviar')) return;
+        btn.disabled = true;
+        const { data, error } = await IRPF.sb.functions.invoke('irpf-convidar-cliente', {
+            body: { contribuinte_id: id, redirect_para: new URL('cliente/definir-senha.html', location.href).href } });
+        btn.disabled = false;
+        if (error) {
+            let msg = error.message;
+            try { msg = (await error.context.json()).erro || msg; } catch { /* sem corpo */ }
+            return IRPF.avisar(msg, 'erro');
+        }
+        IRPF.avisar(`Convite enviado para ${data.email_mascarado}.`);
     },
 
     async depForm(contribuinteId, dep, dlgPai) {

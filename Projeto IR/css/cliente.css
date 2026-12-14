@@ -1,0 +1,24 @@
+/* IRPF — área do cliente (mesma identidade do portal) */
+body.cli{background:var(--bg)}
+.cli-topo{background:linear-gradient(135deg,#8B3A3A 0%,#2C3E50 100%);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.cli-topo img{height:40px;background:#fff;border-radius:6px;padding:4px 8px}
+.cli-topo h1{font-size:17px;margin:0;font-weight:600;flex:1}
+.cli-topo .quem{font-size:13px;opacity:.9}
+.cli-topo .btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+.cli-main{max-width:920px;margin:0 auto;padding:24px 16px 48px}
+.cli-login{max-width:400px;margin:8vh auto;padding:0 16px}
+.cli-login .cartao{padding:24px}
+.cli-login img{width:150px;background:#fff;display:block;margin:0 auto 14px}
+.cli-login h2{text-align:center;font-size:18px;margin:0 0 16px}
+.cli-login .campo{margin-bottom:12px}
+.cli-login .btn{width:100%;justify-content:center}
+.cli-alerta{padding:10px 12px;margin-bottom:12px;border:1px solid var(--border-strong);background:var(--warning-soft);font-size:13.5px}
+.cli-alerta.erro{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}
+.cli-alerta.ok{background:var(--success-soft);border-color:var(--success);color:var(--success)}
+.passos{list-style:none;margin:0;padding:0;display:flex;gap:4px;overflow-x:auto}
+.passos li{flex:1 0 74px;text-align:center;font-size:11.5px;color:var(--faint);border-top:4px solid var(--border);padding-top:6px}
+.passos li.feito{border-top-color:var(--success);color:var(--success)}
+.passos li.atual{border-top-color:var(--primary);color:var(--primary);font-weight:600}
+.proc-card{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--border);padding:14px 16px;margin-bottom:10px;cursor:pointer}
+.proc-card:hover{border-color:var(--primary)}
+.termo{max-height:46vh;overflow:auto;border:1px solid var(--border);padding:12px;background:var(--surface-2);font-size:13.5px;line-height:1.5}

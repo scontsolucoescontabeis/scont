@@ -562,5 +562,31 @@ BEGIN
     PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_listar_candidatos()') >= 0, 'admin_chama_candidatos');
 END $$;
 
+-- 12. Área do cliente (Fase 3) ----------------------------------------------------
+DO $$
+BEGIN
+    PERFORM public.t_login('ca');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_cliente_processos()') >= 1, 'cliente_ve_seus_processos');
+    PERFORM public.t_ok(public.t_cnt($q$SELECT * FROM public.irpf_cliente_processos() WHERE contribuinte_nome <> 'Cliente A'$q$) = 0, 'cliente_nao_ve_processo_alheio');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_cliente_etapas()') = 10, 'cliente_ve_nomes_das_etapas');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_cliente_termo()') = 1, 'termo_vigente_visivel');
+    PERFORM public.t_login('cb');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_cliente_termo() WHERE NOT aceito') = 1, 'termo_pendente');
+    PERFORM public.irpf_aceitar_lgpd();
+    PERFORM public.irpf_aceitar_lgpd();   -- idempotente
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_cliente_termo() WHERE aceito') = 1, 'termo_aceito');
+    PERFORM public.t_login('ca');
+    PERFORM public.t_erro('SELECT * FROM public.irpf_usuario_por_email(''ca@scont.test'')', '42501', 'cliente_nao_consulta_usuario_por_email');
+
+    -- quem não é cliente não vê nada nem aceita termo
+    PERFORM public.t_login('s0');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_cliente_processos()') = 0, 'sem_vinculo_sem_processos');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_cliente_etapas()') = 0, 'sem_vinculo_sem_etapas');
+    PERFORM public.t_erro('SELECT public.irpf_aceitar_lgpd()', '42501', 'sem_vinculo_nao_aceita_termo');
+    PERFORM public.t_login('p1');
+    PERFORM public.t_ok(public.t_cnt('SELECT * FROM public.irpf_cliente_processos()') = 0, 'equipe_nao_usa_area_cliente');
+    PERFORM public.t_erro('SELECT * FROM public.irpf_usuario_por_email(''ca@scont.test'')', '42501', 'equipe_nao_consulta_usuario_por_email');
+END $$;
+
 ROLLBACK;
 SELECT 'IRPF: todos os testes passaram' AS resultado;

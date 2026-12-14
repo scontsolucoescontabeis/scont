@@ -27,3 +27,6 @@ CREATE TABLE storage.buckets (
     id text PRIMARY KEY, name text, public boolean DEFAULT false,
     file_size_limit bigint, allowed_mime_types text[]
 );
+
+-- Tabela do Portal do Cliente (já existe em produção); só o necessário para irpf_usuario_por_email
+CREATE TABLE IF NOT EXISTS public.cliente_usuarios (id uuid PRIMARY KEY, nome text);

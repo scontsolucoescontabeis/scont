@@ -34,3 +34,11 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 - Dados bancários no cadastro do contribuinte (aparecem só para quem a RLS permite), editar/remover dependente (desativa, não apaga) e tela **Equipe** (só administrador) para definir papéis em `irpf_membros`.
 - Edge Function `irpf-url-assinada` (supabase/functions): valida a sessão, deixa a RLS do usuário decidir se ele vê o documento, respeita `bloquear_download_sem_pagamento` para o cliente, assina URL de 5 min e grava o evento `download_documento` na auditoria (sem auditoria, sem link).
 - Novas RPCs em `schema_irpf_front.sql`: `irpf_listar_equipe`, `irpf_listar_candidatos` (só administrador).
+
+## Fase 3 — área do cliente (login próprio)
+
+- Páginas em `Projeto IR/cliente/`: `index.html` (login e-mail/senha ou “primeiro acesso / esqueci a senha”), `definir-senha.html` e `portal.html`. É um login separado do Portal SCONT e do Portal do Cliente de empresas: o cliente é um usuário do Supabase Auth ligado a `irpf_contribuintes.user_id`, sem papel em `irpf_membros`.
+- Convite: botão em Contribuintes → “Área do cliente” chama a Edge Function `irpf-convidar-cliente` (admin/coordenador/atendimento). Ela cria/reaproveita o usuário, liga ao contribuinte e dispara o e-mail para o cliente definir a própria senha. Recusa e-mails que já pertencem à equipe ou a outro portal.
+- O cliente vê: etapa e andamento, checklist (envia/reenvia arquivo; vê o motivo de rejeição), arquivos entregues publicados (download assinado e auditado), aprovação da prévia na etapa 07, mensagens e honorários (somente leitura). Aceite do termo LGPD é exigido no primeiro acesso.
+- SQL: `_sql/schema_irpf_cliente.sql` (funções `irpf_cliente_*`, `irpf_aceitar_lgpd`, `irpf_usuario_por_email`).
+- Pendente de configuração no Supabase (Auth → URL Configuration): incluir a URL de `Projeto IR/cliente/definir-senha.html` em Redirect URLs; sem isso o link do e-mail cai na Site URL.

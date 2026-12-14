@@ -24,14 +24,20 @@ Deno.serve(async (req) => {
   const { data: u, error: eu } = await usuario.auth.getUser();
   if (eu || !u?.user) return resp(401, { erro: "Sessão inválida" });
 
-  let documentoId = "";
-  try { documentoId = String((await req.json()).documento_id ?? ""); } catch { /* corpo inválido */ }
-  if (!/^[0-9a-f-]{36}$/i.test(documentoId)) return resp(400, { erro: "documento_id inválido" });
+  // Aceita documento_id (checklist) ou entregavel_id (arquivos entregues ao cliente).
+  let corpo: { documento_id?: string; entregavel_id?: string } = {};
+  try { corpo = await req.json(); } catch { /* corpo inválido */ }
+  const uuid = /^[0-9a-f-]{36}$/i;
+  const docId = String(corpo.documento_id ?? ""), entId = String(corpo.entregavel_id ?? "");
+  if (!uuid.test(docId) && !uuid.test(entId)) return resp(400, { erro: "documento_id ou entregavel_id inválido" });
 
-  // RLS do usuário: se ele não enxerga o documento, não há arquivo para ele.
-  const { data: doc } = await usuario.from("irpf_processo_documentos")
-    .select("id, processo_id, arquivo_path, descricao").eq("id", documentoId).maybeSingle();
-  if (!doc || !doc.arquivo_path) return resp(404, { erro: "Documento não encontrado" });
+  // RLS do usuário: se ele não enxerga o registro (cliente só vê entregável publicado), não há arquivo para ele.
+  const { data: doc } = uuid.test(entId)
+    ? await usuario.from("irpf_entregaveis").select("id, processo_id, arquivo_path, removido_em").eq("id", entId).maybeSingle()
+    : await usuario.from("irpf_processo_documentos").select("id, processo_id, arquivo_path").eq("id", docId).maybeSingle();
+  // deno-lint-ignore no-explicit-any
+  if (!doc || !doc.arquivo_path || (doc as any).removido_em) return resp(404, { erro: "Arquivo não encontrado" });
+  const detalhe = uuid.test(entId) ? { entregavel_id: doc.id } : { documento_id: doc.id };
 
   // Bloqueio de download sem pagamento: só para o cliente e só se o exercício estiver configurado assim.
   const { data: papel } = await usuario.rpc("irpf_papel");
@@ -54,7 +60,7 @@ Deno.serve(async (req) => {
 
   const { error: ea } = await admin.rpc("irpf_registrar_evento", {
     p_acao: "download_documento", p_processo: doc.processo_id,
-    p_detalhes: { documento_id: doc.id, validade_s: VALIDADE_SEGUNDOS }, p_usuario: u.user.id,
+    p_detalhes: { ...detalhe, validade_s: VALIDADE_SEGUNDOS }, p_usuario: u.user.id,
   });
   if (ea) return resp(500, { erro: "Falha ao registrar a auditoria; link não liberado" }); // sem auditoria, sem link
 
