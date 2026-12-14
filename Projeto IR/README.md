@@ -1,0 +1,23 @@
+# IRPF — Gestão da Declaração de Imposto de Renda (Portal SCONT)
+
+Fase 1 (banco): concluída. Front (`index.html`, `js/`, `css/`) começa na Fase 2.
+
+## Ordem de execução (Supabase SQL Editor, projeto principal)
+1. `_sql/add_ferramenta_irpf.sql`
+2. `_sql/schema_irpf.sql`
+3. `_sql/schema_irpf_fluxo.sql`
+4. `_sql/schema_irpf_seed.sql`
+5. `_sql/schema_irpf_storage.sql`
+6. `_sql/schema_irpf_ajuste_bloqueio.sql` (necessário porque o bloqueio do Portal do Cliente já está em produção)
+
+Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastrar os papéis em `irpf_membros`.
+
+## Testes
+`docker run -d --name irpf-pg -e POSTGRES_PASSWORD=test -p 54330:5432 postgres:16-alpine`
+`bash _sql/tests/local/run_irpf.sh`
+
+## Decisões
+- Identidade da ferramenta = `url_base './Projeto IR/index.html'` (não há coluna slug).
+- Mudança de etapa/situação/aprovação só por RPC (`irpf_mudar_etapa`, `irpf_mudar_situacao`, `irpf_aprovar_previa`); erro `IR001` = gate, `IR002` = regra.
+- Storage sem SELECT para `authenticated`: download só pela Edge Function (audita + URL assinada ≤ 10 min).
+- Valores legais/comerciais ficam NULL ("aguardando definição") em `irpf_exercicios`, `irpf_config`, `irpf_honorarios_tabela`.

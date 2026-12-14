@@ -24,6 +24,7 @@ BEGIN
         FROM pg_tables
         WHERE schemaname = 'public'
           AND tablename NOT IN ('cliente_usuarios', 'cliente_acessos', 'usuarios', 'solicitacoes_acesso')
+          AND tablename NOT LIKE 'irpf\_%'   -- IRPF tem RLS propria (ver schema_irpf_ajuste_bloqueio.sql)
         ORDER BY tablename
     LOOP
         IF NOT t.rowsecurity THEN
@@ -74,5 +75,5 @@ BEGIN
         RETURN;
     END IF;
     EXECUTE 'DROP POLICY IF EXISTS "portal_cliente: somente equipe" ON storage.objects';
-    EXECUTE 'CREATE POLICY "portal_cliente: somente equipe" ON storage.objects AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT public.eh_equipe())) WITH CHECK ((SELECT public.eh_equipe()))';
+    EXECUTE 'CREATE POLICY "portal_cliente: somente equipe" ON storage.objects AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT public.eh_equipe()) OR bucket_id = ''irpf-documentos'') WITH CHECK ((SELECT public.eh_equipe()) OR bucket_id = ''irpf-documentos'')';
 END $$;
