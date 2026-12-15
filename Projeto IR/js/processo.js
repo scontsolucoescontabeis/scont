@@ -148,8 +148,8 @@ IRPF.Processo = {
             <div class="perfis">${IRPF.perfis.map(f => `<label><input type="checkbox" name="perfil" value="${IRPF.esc(f.codigo)}" ${resp[f.codigo] === true || resp[f.codigo] === 'true' ? 'checked' : ''} ${dis}> <span>${IRPF.esc(f.nome)}</span></label>`).join('')}</div>
             <h3 style="margin-top:16px">Valores de referência para os alertas</h3>
             <div class="form-grade">
-              ${IRPF.campo('Rendimentos totais no ano (R$)', 'total', t?.rendimentos_total_ano ?? '', { tipo: 'number', extra: `step="0.01" min="0" ${dis}` })}
-              ${IRPF.campo('Maior dividendo mensal de uma PJ (R$)', 'div', t?.dividendos_mensal_max_pj ?? '', { tipo: 'number', extra: `step="0.01" min="0" ${dis}` })}
+              ${IRPF.campo('Rendimentos totais no ano (R$)', 'total', t?.rendimentos_total_ano ?? '', { tipo: 'moeda', extra: dis })}
+              ${IRPF.campo('Maior dividendo mensal de uma PJ (R$)', 'div', t?.dividendos_mensal_max_pj ?? '', { tipo: 'moeda', extra: dis })}
               <div class="campo"><label for="c_faixa">Enquadra faixa de redução?</label><select id="c_faixa" name="faixa" ${dis}>
                 <option value="">Não avaliado</option><option value="true" ${t?.enquadra_faixa_reducao === true ? 'selected' : ''}>Sim</option><option value="false" ${t?.enquadra_faixa_reducao === false ? 'selected' : ''}>Não</option></select></div>
             </div>
@@ -160,7 +160,7 @@ IRPF.Processo = {
             const form = e.target, respostas = {};
             form.querySelectorAll('[name=perfil]').forEach(i => { if (i.checked) respostas[i.value] = true; });
             const num = v => v === '' ? null : Number(v);
-            const reg = { processo_id: p.id, respostas, rendimentos_total_ano: num(form.total.value), dividendos_mensal_max_pj: num(form.div.value),
+            const reg = { processo_id: p.id, respostas, rendimentos_total_ano: IRPF.num(form.total.value), dividendos_mensal_max_pj: IRPF.num(form.div.value),
                 enquadra_faixa_reducao: form.faixa.value === '' ? null : form.faixa.value === 'true', concluida: form.concluida.checked };
             const { error } = await IRPF.sb.from('irpf_triagem').upsert(reg, { onConflict: 'processo_id' });
             if (error) return IRPF.falha(error);

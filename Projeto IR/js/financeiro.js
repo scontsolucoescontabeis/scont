@@ -75,18 +75,18 @@ IRPF.Financeiro = {
             ${IRPF.selecao('Ação', 'acao', ops, '', { largo: true })}
             ${IRPF.campo('Vencimento', 'venc', c.vencimento || '', { tipo: 'date' })}
             ${IRPF.campo('Forma de pagamento', 'forma', c.forma || '')}
-            ${IRPF.campo('Desconto (R$)', 'desc', c.desconto, { tipo: 'number', extra: 'step="0.01" min="0"' })}
-            ${IRPF.campo('Valor pago (R$)', 'pago', c.valor_pago ?? '', { tipo: 'number', extra: 'step="0.01" min="0"' })}
+            ${IRPF.campo('Desconto (R$)', 'desc', c.desconto, { tipo: 'moeda' })}
+            ${IRPF.campo('Valor pago (R$)', 'pago', c.valor_pago ?? '', { tipo: 'moeda' })}
             ${IRPF.campo('Data do pagamento', 'pago_em', c.pago_em || '', { tipo: 'date' })}</div>
             ${c.comprovante_path ? '<p><button type="button" class="btn btn-mini" id="btComp">Ver comprovante enviado</button></p>' : ''}
             <p style="font-size:12.5px;color:var(--muted)">Líquido: ${IRPF.fmtBRL(liq)}. Desconto acima do limite do seu papel é recusado pelo banco.</p>`, {
             aoAbrir: dlg => dlg.querySelector('#btComp')?.addEventListener('click', () => this.comprovante(c.id)),
             aoEnviar: async form => {
-                const campos = { vencimento: form.venc.value || null, forma: form.forma.value.trim() || null, desconto: Number(form.desc.value || 0) };
+                const campos = { vencimento: form.venc.value || null, forma: form.forma.value.trim() || null, desconto: IRPF.num(form.desc.value) || 0 };
                 const ac = form.acao.value;
                 if (ac) campos.status = ac;
                 if (ac === 'pago' || ac === 'pago_parcial') {
-                    campos.valor_pago = form.pago.value === '' ? (ac === 'pago' ? liq : null) : Number(form.pago.value);
+                    campos.valor_pago = form.pago.value === '' ? (ac === 'pago' ? liq : null) : IRPF.num(form.pago.value);
                     if (ac === 'pago_parcial' && campos.valor_pago == null) { IRPF.avisar('Informe o valor pago.', 'erro'); return false; }
                     if (form.pago_em.value) campos.pago_em = form.pago_em.value;
                 }
@@ -134,7 +134,7 @@ IRPF.Financeiro = {
             ${adm ? '<button class="btn btn-primario" type="submit">Salvar</button>' : ''}</form>` : ''}
           <form class="cartao" id="formHon"><h3>Tabela de honorários (padrão)</h3>
             <p style="font-size:12.5px;color:var(--muted)">Sem valores pré-definidos: preencha o que a SCONT praticar. O valor da base pela complexidade é sugerido ao definir o honorário do processo.</p>
-            ${(hon.data || []).map(h => `<div class="doc"><div>${IRPF.esc(h.descricao)}</div><div><input data-h="${h.id}" type="number" step="0.01" min="0" value="${h.valor ?? ''}" placeholder="R$" style="width:130px" ${IRPF.papel === 'financeiro' ? 'disabled' : ''}></div></div>`).join('')}
+            ${(hon.data || []).map(h => `<div class="doc"><div>${IRPF.esc(h.descricao)}</div><div><input data-h="${h.id}" type="text" data-mask="moeda" inputmode="numeric" value="${IRPF.moedaTxt(h.valor)}" placeholder="R$ 0,00" style="width:130px" ${IRPF.papel === 'financeiro' ? 'disabled' : ''}></div></div>`).join('')}
             ${['administrador', 'coordenador'].includes(IRPF.papel) ? '<button class="btn btn-primario" type="submit" style="margin-top:10px">Salvar tabela</button>' : ''}</form>`;
         const salvarCfg = async (chave, valor) => {
             const { error } = await IRPF.sb.from('irpf_config').update({ valor, aguardando_definicao: valor == null }).eq('chave', chave);
@@ -163,7 +163,7 @@ IRPF.Financeiro = {
             e.preventDefault();
             try {
                 for (const i of e.target.querySelectorAll('[data-h]')) {
-                    const { error } = await IRPF.sb.from('irpf_honorarios_tabela').update({ valor: num(i.value) }).eq('id', i.dataset.h);
+                    const { error } = await IRPF.sb.from('irpf_honorarios_tabela').update({ valor: IRPF.num(i.value) }).eq('id', i.dataset.h);
                     if (error) throw error;
                 }
                 IRPF.avisar('Tabela salva.');

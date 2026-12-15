@@ -60,13 +60,13 @@ Object.assign(IRPF.Processo, {
             sug = data?.valor ?? '';
         }
         const ok = await IRPF.dialogo('Definir honorário', `<div class="form-grade">
-            ${IRPF.campo('Valor (R$)', 'valor', sug, { tipo: 'number', obrigatorio: true, extra: 'step="0.01" min="0"' })}
-            ${IRPF.campo('Desconto (R$)', 'desconto', '0', { tipo: 'number', extra: 'step="0.01" min="0"' })}
+            ${IRPF.campo('Valor (R$)', 'valor', sug, { tipo: 'moeda', obrigatorio: true })}
+            ${IRPF.campo('Desconto (R$)', 'desconto', 0, { tipo: 'moeda' })}
             ${IRPF.campo('Vencimento', 'venc', '', { tipo: 'date' })}
             ${IRPF.campo('Descrição', 'desc', 'Declaração de IRPF', { largo: true })}</div>
             <p style="font-size:12.5px;color:var(--muted)">Desconto acima do limite do seu papel é recusado pelo banco.</p>`, {
             aoEnviar: async form => {
-                const { error } = await IRPF.sb.from('irpf_cobrancas').insert({ processo_id: this.p.id, valor: Number(form.valor.value), desconto: Number(form.desconto.value || 0),
+                const { error } = await IRPF.sb.from('irpf_cobrancas').insert({ processo_id: this.p.id, valor: IRPF.num(form.valor.value), desconto: IRPF.num(form.desconto.value) || 0,
                     vencimento: form.venc.value || null, descricao: form.desc.value.trim() || null });
                 if (error) { IRPF.avisar(IRPF.erroTexto(error), 'erro'); return false; }
             } });
@@ -93,7 +93,7 @@ Object.assign(IRPF.Processo, {
             <div class="form-grade">
               ${IRPF.selecao('Modelo', 'modelo', [['completa', 'Completa'], ['simplificada', 'Simplificada']], p.modelo, { vazio: 'Não definido' })}
               ${IRPF.selecao('Resultado', 'resultado', Object.entries(this.RESULTADOS), p.resultado, { vazio: 'Não definido' })}
-              ${IRPF.campo('Valor do resultado (R$)', 'valor', p.valor_resultado ?? '', { tipo: 'number', extra: `step="0.01" min="0" ${dis}` })}
+              ${IRPF.campo('Valor do resultado (R$)', 'valor', p.valor_resultado ?? '', { tipo: 'moeda', extra: dis })}
               ${IRPF.campo('Nº de cotas (se a pagar)', 'cotas', p.numero_cotas ?? '', { tipo: 'number', extra: `min="1" max="12" ${dis}` })}
               ${IRPF.selecao('Débito automático?', 'debito', [['true', 'Sim'], ['false', 'Não']], p.debito_automatico == null ? '' : String(p.debito_automatico), { vazio: 'Não informado' })}
             </div>
@@ -121,7 +121,7 @@ Object.assign(IRPF.Processo, {
             <p style="font-size:12.5px;color:var(--muted);margin:8px 0 0">Para concluir: declaração e recibo publicados, DARF/cotas (ou débito automático) quando houver valor a pagar, e cliente notificado.</p></div>`;
         document.getElementById('formElab').onsubmit = async e => {
             e.preventDefault(); const f = e.target;
-            await this.gravarProcesso({ modelo: f.modelo.value || null, resultado: f.resultado.value || null, valor_resultado: this.numOuNulo(f.valor.value),
+            await this.gravarProcesso({ modelo: f.modelo.value || null, resultado: f.resultado.value || null, valor_resultado: IRPF.num(f.valor.value),
                 numero_cotas: this.numOuNulo(f.cotas.value), debito_automatico: f.debito.value === '' ? null : f.debito.value === 'true' }, 'Resumo salvo.');
         };
         document.getElementById('formTransm').onsubmit = async e => {
