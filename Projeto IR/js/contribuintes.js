@@ -101,12 +101,15 @@ IRPF.Contribuintes = {
             <p style="margin:0 0 8px">${c.user_id ? '<span class="chip chip-ok">Acesso liberado</span>' : '<span class="chip chip-neutro">Sem acesso</span>'}
               O cliente entra com login próprio, separado do Portal SCONT.</p>
             <button type="button" class="btn btn-mini" id="btnConvite" ${c.email ? '' : 'disabled title="Cadastre o e-mail e salve antes"'}>${c.user_id ? 'Reenviar link de acesso' : 'Enviar convite por e-mail'}</button>` : ''}
+          ${id && ['administrador', 'coordenador'].includes(IRPF.papel) ? `<h3 style="margin-top:18px">Excluir contribuinte</h3>
+            <p style="margin:0 0 8px;font-size:12.5px;color:var(--muted)">Remove o cadastro, dependentes, dados bancários e processos que ainda não tiveram movimento. Se houver processo avançado, o administrador precisa excluir o processo antes. A exclusão fica na auditoria.</p>
+            <button type="button" class="btn btn-mini btn-perigo" id="btnExcluirContr">Excluir contribuinte</button>` : ''}
           ${id ? `<h3 style="margin-top:18px">Dependentes</h3><div id="listaDeps">${this.htmlDeps(deps)}</div>
             ${IRPF.podeEditarContribuinte() ? '<button type="button" class="btn btn-mini" id="addDep">+ Dependente</button>' : ''}` : ''}`;
 
         const salvo = await IRPF.dialogo(id ? 'Contribuinte' : 'Novo contribuinte', html, {
             ok: IRPF.podeEditarContribuinte() ? 'Salvar' : 'Fechar',
-            aoAbrir: dlg => { const b = dlg.querySelector('#addDep'); if (b) b.onclick = () => this.novoDep(id, dlg); if (id) this.listarDeps(id, dlg); const cv = dlg.querySelector('#btnConvite'); if (cv) cv.onclick = () => this.convidar(id, cv); },
+            aoAbrir: dlg => { const b = dlg.querySelector('#addDep'); if (b) b.onclick = () => this.novoDep(id, dlg); if (id) this.listarDeps(id, dlg); const ex = dlg.querySelector('#btnExcluirContr'); if (ex) ex.onclick = () => this.excluir(id, c.nome, dlg); const cv = dlg.querySelector('#btnConvite'); if (cv) cv.onclick = () => this.convidar(id, cv); },
             aoEnviar: async form => {
                 if (!IRPF.podeEditarContribuinte()) return true;
                 const f = Object.fromEntries(new FormData(form));
@@ -138,6 +141,14 @@ IRPF.Contribuintes = {
             },
         });
         if (salvo) IRPF.mostrar('contribuintes');
+    },
+
+    async excluir(id, nome, dlg) {
+        if (!await IRPF.confirmar(`Excluir o contribuinte "${nome}" definitivamente? Esta ação não pode ser desfeita.`, 'Excluir')) return;
+        const { error } = await IRPF.sb.rpc('irpf_excluir_contribuinte', { p_id: id });
+        if (error) return IRPF.falha(error);
+        IRPF.avisar('Contribuinte excluído.');
+        dlg.close(); IRPF.mostrar('contribuintes');
     },
 
     async convidar(id, btn) {

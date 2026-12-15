@@ -74,7 +74,8 @@ IRPF.Campanhas = {
               <button class="btn" id="btEditCamp">Editar mensagem</button>
               ${camp.status === 'rascunho' ? '<button class="btn btn-primario" id="btAtivar">Ativar campanha</button>' : ''}
               ${camp.status === 'ativa' ? `<button class="btn btn-primario" id="btEnviarCamp" ${pend.length ? '' : 'disabled'}>Enviar e-mails (${pend.length})</button><button class="btn" id="btEncerrar">Encerrar campanha</button>` : ''}
-              ${camp.status === 'encerrada' ? '<button class="btn" id="btReabrir">Reabrir</button>' : ''}</div>
+              ${camp.status === 'encerrada' ? '<button class="btn" id="btReabrir">Reabrir</button>' : ''}
+              <button class="btn btn-perigo" id="btExcluirCamp">Excluir campanha</button></div>
             ${camp.status === 'rascunho' ? '<p style="font-size:12.5px;color:var(--muted);margin:8px 0 0">Os links só funcionam com a campanha <strong>ativa</strong>. Ative antes de enviar.</p>' : ''}
             ${camp.status === 'encerrada' ? '<p style="font-size:12.5px;color:var(--muted);margin:8px 0 0">Campanha encerrada: os links enviados deixam de funcionar.</p>' : ''}</div>
           <div class="cartao"><h3>Destinatários</h3>
@@ -90,6 +91,13 @@ IRPF.Campanhas = {
                 || '<tr><td colspan="5" class="vazio">Lista vazia. Adicione destinatários.</td></tr>'}</tbody></table></div></div>`;
         document.getElementById('voltarCamp').onclick = () => { this.atual = null; this.render(this.alvo); };
         document.getElementById('btEditCamp').onclick = () => this.formCampanha(camp);
+        document.getElementById('btExcluirCamp').onclick = async () => {
+            const env = dest.filter(x => x.status_envio === 'enviado').length;
+            if (!await IRPF.confirmar(`Excluir a campanha "${camp.nome}" e a lista de ${dest.length} destinatário(s)?` + (env ? ` ${env} e-mail(s) já foram enviados e os links deixarão de funcionar.` : '') + ' Processos já criados pelos interessados são mantidos. Não pode ser desfeito.', 'Excluir')) return;
+            const { error } = await IRPF.sb.from('irpf_campanhas').delete().eq('id', camp.id);
+            if (error) return IRPF.falha(error);
+            IRPF.avisar('Campanha excluída.'); this.atual = null; this.render(this.alvo);
+        };
         const mudar = async (status, msg) => { const { error } = await IRPF.sb.from('irpf_campanhas').update({ status }).eq('id', camp.id); if (error) return IRPF.falha(error); IRPF.avisar(msg); this.detalhe(); };
         document.getElementById('btAtivar')?.addEventListener('click', () => mudar('ativa', 'Campanha ativa.'));
         document.getElementById('btReabrir')?.addEventListener('click', () => mudar('ativa', 'Campanha reaberta.'));

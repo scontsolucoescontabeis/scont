@@ -20,7 +20,8 @@ IRPF.Processo = {
         const p = this.p, c = p.irpf_contribuintes || {};
         const abas = [['resumo', 'Resumo'], ['triagem', 'Triagem'], ['documentos', 'Documentos'], ['declaracao', 'Declaração e entrega'], ['revisao', 'Revisão'], ['comunicacoes', 'Comunicações'], ...(p.etapa_atual >= 9 ? [['pos', 'Pós-entrega']] : []), ['historico', 'Histórico e comentários']];
         this.alvo.innerHTML = `
-          <div class="cab"><button class="btn" id="voltarLista">← Processos</button></div>
+          <div class="cab"><button class="btn" id="voltarLista">← Processos</button>
+            ${IRPF.papel === 'administrador' ? '<button class="btn btn-perigo" id="btExcluirProc">Excluir processo</button>' : ''}</div>
           <div class="ficha"><h2>${IRPF.esc(c.nome)} <span class="chip chip-info">Exercício ${p.irpf_exercicios?.exercicio}</span>
               <span class="chip chip-neutro">${IRPF.esc(IRPF.TIPOS[p.tipo_declaracao])}</span></h2>
             <div>${IRPF.esc(IRPF.etapaNome(p.etapa_atual))} · <strong>${IRPF.esc(IRPF.SITUACOES[p.situacao])}</strong>
@@ -36,10 +37,31 @@ IRPF.Processo = {
           <div class="abas" role="tablist">${abas.map(([k, t]) => `<button class="aba${this.aba === k ? ' ativa' : ''}" role="tab" data-aba="${k}">${t}</button>`).join('')}</div>
           <div id="conteudoAba"></div>`;
         document.getElementById('voltarLista').onclick = () => IRPF.mostrar('processos');
+        document.getElementById('btExcluirProc')?.addEventListener('click', () => this.excluirProcesso());
         this.alvo.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { this.aba = b.dataset.aba; this.desenhar(); });
         const area = document.getElementById('conteudoAba');
         const f = { resumo: 'abaResumo', triagem: 'abaTriagem', documentos: 'abaDocumentos', declaracao: 'abaDeclaracao', revisao: 'abaRevisao', comunicacoes: 'abaComunicacoes', pos: 'abaPos', historico: 'abaHistorico' }[this.aba];
         this[f](area).catch(e => { area.innerHTML = `<p class="vazio">${IRPF.esc(IRPF.erroTexto(e))}</p>`; });
+    },
+
+    async excluirProcesso() {
+        const p = this.p, c = p.irpf_contribuintes || {};
+        const ok = await IRPF.dialogo('Excluir processo', `<p>Excluir definitivamente o processo de <strong>${IRPF.esc(c.nome)}</strong> (${IRPF.esc(IRPF.etapaNome(p.etapa_atual))})?
+            Documentos, entregáveis, cobranças, histórico de etapas e retificadoras ligadas a ele serão apagados, inclusive os arquivos. Não pode ser desfeito; a exclusão e o motivo ficam na auditoria.</p>
+            <div class="form-grade">${IRPF.campo('Motivo da exclusão', 'motivo', '', { obrigatorio: true, largo: true })}</div>`, {
+            ok: 'Excluir processo',
+            aoEnviar: async form => {
+                const motivo = new FormData(form).get('motivo').trim();
+                if (motivo.length < 5) { IRPF.erroCampo(form, 'motivo', 'Informe o motivo (mínimo de 5 caracteres)'); return false; }
+                const { data, error } = await IRPF.sb.functions.invoke('irpf-excluir-processo', { body: { processo_id: p.id, motivo } });
+                if (error) {
+                    let msg = error.message;
+                    try { const j = await error.context.json(); if (j && j.erro) msg = j.erro; } catch (_) { /* mantém */ }
+                    throw new Error(msg);
+                }
+                IRPF.avisar('Processo excluído.' + (data && data.arquivos_com_falha ? ' Alguns arquivos não puderam ser apagados do armazenamento.' : ''));
+            } });
+        if (ok) IRPF.mostrar('processos');
     },
 
     // ---------- Resumo: etapa, situação, responsáveis ----------
