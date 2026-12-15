@@ -5,7 +5,8 @@
   <link rel="stylesheet" href="../css/irpf.css" /><link rel="stylesheet" href="../css/cliente.css" />
   <style>.cli-login{max-width:600px}.cli-perfis{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 14px;margin:8px 0 14px}
   .cli-perfis label{display:flex;gap:8px;align-items:flex-start;font-size:14px}.cli-lgpd{font-size:13px;color:var(--muted);display:flex;gap:8px;margin:10px 0}
-  .cli-acoes{display:flex;gap:10px;flex-wrap:wrap}.cli-acoes .btn{width:auto;flex:1 1 200px}</style>
+  .cli-acoes{display:flex;gap:10px;flex-wrap:wrap}.cli-acoes .btn{width:auto;flex:1 1 200px}
+  .cli-aviso{background:#f5eae9;border-radius:8px;padding:10px 14px;font-size:13.5px;margin:10px 0}.cli-docs{list-style:none;padding:0;margin:8px 0 12px;font-size:13.5px}.cli-docs li{padding:3px 0}</style>
   <script src="../../supabase-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><title>Declaração de Imposto de Renda — SCONT</title></head>
 <body class="cli"><div class="cli-login"><div class="cartao">
@@ -30,10 +31,23 @@
     <div class="campo"><label for="f_whats">WhatsApp</label><input id="f_whats" name="whatsapp" inputmode="tel" maxlength="15" placeholder="(00) 00000-0000" autocomplete="tel"></div>
     <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:14px">No ano-calendário você teve (marque o que se aplica):</legend>
       <div class="cli-perfis" id="perfis"></div></fieldset>
+    <div class="cli-aviso"><strong>Acesso à Receita (e-CAC).</strong> Para preparar a sua declaração, a SCONT vai precisar de uma <strong>procuração eletrônica</strong> feita por você no e-CAC, com a sua conta gov.br. Não pedimos a sua senha.
+      <a id="lnkProc" href="procuracao-ecac.html" target="_blank" rel="noopener noreferrer">Veja o passo a passo (abre em nova aba)</a>.</div>
     <label class="cli-lgpd"><input type="checkbox" id="f_lgpd" name="consentimento"> <span>Autorizo a SCONT a usar estes dados para entrar em contato, preparar a proposta e, se eu contratar, elaborar a minha declaração, conforme a Lei Geral de Proteção de Dados (LGPD). Posso pedir a exclusão a qualquer momento.</span></label>
     <div class="cli-acoes"><button class="btn btn-primario" type="submit" id="btEnviar">Enviar cadastro</button>
       <button class="btn" type="button" id="btVoltar">Voltar</button></div>
   </form>
+  <div id="docs" hidden>
+    <p id="docsMsg"></p>
+    <h3 style="margin:14px 0 4px">Envie os seus documentos <span style="font-weight:400;font-size:13px">(opcional)</span></h3>
+    <p style="font-size:13.5px;color:var(--muted);margin:0 0 8px">Comprovantes de rendimentos, informes bancários, documentos financeiros, despesas médicas e outros. Você também pode enviar depois, pelo mesmo link. Formatos: PDF, JPG ou PNG, até 10 MB cada.</p>
+    <div class="campo"><label for="d_cat">Tipo do documento</label><select id="d_cat"></select></div>
+    <div class="campo"><label for="d_arq">Arquivos</label><input id="d_arq" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></div>
+    <ul id="d_lista" class="cli-docs" aria-live="polite"></ul>
+    <div class="cli-acoes"><button class="btn btn-primario" type="button" id="btDocs">Enviar documentos</button>
+      <button class="btn" type="button" id="btConcluir">Concluir</button></div>
+    <p style="font-size:13px;margin-top:10px"><a id="lnkProc2" href="procuracao-ecac.html" target="_blank" rel="noopener noreferrer">Como fornecer a procuração no e-CAC</a></p>
+  </div>
   <div id="fim" hidden><p id="fimMsg"></p></div>
 </div></div>
 <script src="js/captacao.js"></script></body></html>

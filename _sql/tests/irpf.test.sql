@@ -869,5 +869,23 @@ BEGIN
     PERFORM public.t_erro(format($q$SELECT public.irpf_clonar_exercicio(%L, %L)$q$, v_org, v_dst), 'IR002', 'destino_encerrado_nao_recebe');
 END $$;
 
+-- 19. Captação: dados do outorgado da procuração e-CAC na página pública ---------------
+DO $$
+DECLARE v_ex UUID; v_camp UUID; v_tok TEXT; v_r JSONB;
+BEGIN
+    PERFORM public.t_super();
+    SELECT id INTO v_ex FROM public.irpf_exercicios ORDER BY exercicio DESC LIMIT 1;
+    INSERT INTO public.irpf_campanhas (exercicio_id, nome, assunto, mensagem, status) VALUES (v_ex, 'Outorgado', 'a', 'b', 'ativa') RETURNING id INTO v_camp;
+    INSERT INTO public.irpf_campanha_destinatarios (campanha_id, nome, email, status_envio, enviado_em) VALUES (v_camp, 'Fulano', 'out@teste.com', 'enviado', now()) RETURNING token INTO v_tok;
+    UPDATE public.irpf_config SET valor = '{"nome":"SCONT Teste","documento":"11.222.333/0001-81"}'::jsonb WHERE chave = 'procuracao_outorgado';
+    EXECUTE 'SET LOCAL ROLE anon';
+    v_r := public.irpf_captacao_obter(v_tok);
+    PERFORM public.t_ok(v_r -> 'outorgado' ->> 'documento' = '11.222.333/0001-81', 'pagina_publica_recebe_outorgado');
+    PERFORM public.t_ok(public.irpf_captacao_obter(repeat('0', 32)) IS NULL, 'token_invalido_nao_revela_outorgado');
+    PERFORM public.t_super();
+    PERFORM public.t_login('p1');
+    PERFORM public.t_ok(public.t_rows($q$UPDATE public.irpf_config SET valor = '{}'::jsonb WHERE chave = 'procuracao_outorgado'$q$) = 0, 'preparador_nao_altera_outorgado');
+END $$;
+
 ROLLBACK;
 SELECT 'IRPF: todos os testes passaram' AS resultado;

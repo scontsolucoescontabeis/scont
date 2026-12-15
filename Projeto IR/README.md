@@ -89,3 +89,7 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 - Tela **Captação** (administrador, coordenador, atendimento): campanhas com lista de destinatários (contribuintes, contatos da Mala Direta ou lista colada) e envio pela Edge Function `enviar-mala-direta-brevo` (a chave da Brevo fica no servidor).
 - Página pública `cliente/captacao.html?t=<token>`: o cliente confirma interesse e preenche o cadastro mínimo; ao salvar, o banco cria contribuinte, processo e triagem e leva à **etapa 02**. Sem login: o acesso é só pelas funções `irpf_captacao_obter/recusar/confirmar`, que exigem o token; as tabelas não têm acesso público.
 - SQL: `_sql/schema_irpf_captacao.sql` (tabelas `irpf_campanhas` e `irpf_campanha_destinatarios` com RLS, testes na seção 15). Consentimento LGPD (data e versão) fica no destinatário.
+
+## Captação: procuração do e-CAC e documentos
+- `cliente/procuracao-ecac.html`: passo a passo público (conta gov.br prata/ouro, e-CAC, procuração, aviso de que a SCONT nunca pede senha). Dados do outorgado vêm de `irpf_config.procuracao_outorgado` (Financeiro → Parâmetros).
+- Documentos pela página pública: Edge Function `irpf-captacao-upload` (sem JWT; token de 32 hex do link). Confere assinatura real do arquivo (PDF/JPG/PNG), 10 MB, até 30 por processo, só até a etapa 04; grava em `irpf-documentos` e cria item "Captação — …" no checklist (recebido, não obrigatório). Auditoria `documento_captacao`.

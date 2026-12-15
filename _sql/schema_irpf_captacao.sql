@@ -95,6 +95,7 @@ BEGIN
     RETURN jsonb_build_object('nome', d.nome, 'email', d.email, 'resposta', d.resposta,
                               'cadastrado', d.processo_id IS NOT NULL, 'campanha', d.campanha,
                               'exercicio', v_ex, 'perfis', v_perfis,
+                              'outorgado', (SELECT valor FROM public.irpf_config WHERE chave = 'procuracao_outorgado'),
                               'termo_versao', COALESCE((SELECT valor #>> '{}' FROM public.irpf_config WHERE chave = 'termo_lgpd_versao'), ''));
 END; $$;
 
@@ -198,3 +199,9 @@ REVOKE EXECUTE ON FUNCTION public.irpf_captacao_obter(TEXT), public.irpf_captaca
     public.irpf_captacao_confirmar(TEXT, JSONB) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.irpf_captacao_obter(TEXT), public.irpf_captacao_recusar(TEXT),
     public.irpf_captacao_confirmar(TEXT, JSONB) TO anon, authenticated;
+
+-- Dados da SCONT que o cliente informa ao outorgar a procuração no e-CAC (exibidos na página do passo a passo).
+-- Preenchido em Financeiro → Parâmetros. Vazio = a página manda o cliente aguardar a orientação da equipe.
+INSERT INTO public.irpf_config (chave, valor, descricao, aguardando_definicao)
+VALUES ('procuracao_outorgado', NULL, 'Nome e CPF/CNPJ da SCONT para a procuração eletrônica no e-CAC: {"nome": "...", "documento": "..."}', TRUE)
+ON CONFLICT (chave) DO NOTHING;
