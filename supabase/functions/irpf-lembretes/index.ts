@@ -2,7 +2,7 @@
 // Dois modos:
 //  • "cron"  : chamada diária agendada (pg_cron). Envia lembretes de pendência e de cobrança vencida,
 //              respeitando a cadência definida pela SCONT em irpf_config.cadencia_lembretes
-//              ({"intervalo_dias": N, "maximo": M}). Sem cadência definida, NÃO envia nada.
+//              ({"dias_entre": N, "maximo": M}, como a tela Parâmetros grava). Sem cadência definida, NÃO envia nada.
 //  • "manual": equipe (administrador/coordenador/atendimento) envia um aviso de um processo.
 // Todo envio (ou falha) é registrado em irpf_comunicacoes. O texto nunca leva CPF, valores nem senha.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -100,8 +100,8 @@ Deno.serve(async (req) => {
 
   // ---------- Cron (diário) ----------
   const { data: cfg } = await admin.from("irpf_config").select("valor").eq("chave", "cadencia_lembretes").maybeSingle();
-  const cad = cfg?.valor as { intervalo_dias?: number; maximo?: number } | null;
-  const intervalo = Number(cad?.intervalo_dias), maximo = Number(cad?.maximo);
+  const cad = cfg?.valor as { dias_entre?: number; intervalo_dias?: number; maximo?: number } | null;
+  const intervalo = Number(cad?.dias_entre ?? cad?.intervalo_dias), maximo = Number(cad?.maximo);
   if (!cad || !(intervalo >= 1) || !(maximo >= 1)) return resp(200, { ok: true, enviados: 0, motivo: "cadência não definida" });
 
   const hoje = new Date().toISOString().slice(0, 10);
