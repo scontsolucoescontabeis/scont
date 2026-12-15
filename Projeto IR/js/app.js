@@ -167,6 +167,7 @@ window.IRPF = {
             if (tela === 'contribuintes') await IRPF.Contribuintes.render(alvo);
             else if (tela === 'campanhas') { if (!arg) IRPF.Campanhas.atual = null; await IRPF.Campanhas.render(alvo); }
             else if (tela === 'manual') await IRPF.Manual.render(alvo);
+            else if (tela === 'auditoria') await IRPF.Auditoria.render(alvo);
             else if (tela === 'painel') await IRPF.Painel.render(alvo);
             else if (tela === 'financeiro') await IRPF.Financeiro.render(alvo);
             else if (tela === 'equipe') await IRPF.Equipe.render(alvo);
@@ -212,8 +213,9 @@ window.IRPF = {
         IRPF.exercicioId = aberto ? aberto.id : null;
         document.getElementById('menuCampanhas').hidden = !['administrador', 'coordenador', 'atendimento'].includes(IRPF.papel);
         document.getElementById('menuEquipe').hidden = IRPF.papel !== 'administrador';
+        document.getElementById('menuAuditoria').hidden = IRPF.papel !== 'administrador';
         document.getElementById('menuFinanceiro').hidden = !['administrador', 'coordenador', 'financeiro'].includes(IRPF.papel);
         IRPF.mostrar('processos');
     },
 };
-IRPF.Contribuintes = {}; IRPF.Processos = {}; IRPF.Processo = {}; IRPF.Equipe = {}; IRPF.Financeiro = {}; IRPF.Painel = {}; IRPF.Manual = {}; IRPF.Campanhas = {};
+IRPF.Contribuintes = {}; IRPF.Processos = {}; IRPF.Processo = {}; IRPF.Equipe = {}; IRPF.Financeiro = {}; IRPF.Painel = {}; IRPF.Manual = {}; IRPF.Campanhas = {}; IRPF.Auditoria = {};

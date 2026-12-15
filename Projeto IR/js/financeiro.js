@@ -106,7 +106,7 @@ IRPF.Financeiro = {
     // ---------- Parâmetros ----------
     async parametros(area) {
         const [cfg, hon] = await Promise.all([
-            IRPF.sb.from('irpf_config').select('*').in('chave', ['politica_cobranca', 'limites_desconto', 'cadencia_lembretes', 'retencao_meses']),
+            IRPF.sb.from('irpf_config').select('*').in('chave', ['politica_cobranca', 'limites_desconto', 'cadencia_lembretes', 'retencao_meses', 'procuracao_outorgado']),
             IRPF.sb.from('irpf_honorarios_tabela').select('*').is('exercicio_id', null).order('tipo').order('codigo'),
         ]);
         if (cfg.error) throw cfg.error;
@@ -128,6 +128,12 @@ IRPF.Financeiro = {
               ${IRPF.campo('Retenção de documentos (meses)', 'ret', c.retencao_meses?.valor ?? '', { tipo: 'number', extra: 'min="1"' })}</div>
             <p style="font-size:12.5px;color:var(--muted)">Estes valores ainda estão em branco por decisão pendente da SCONT. A retenção deve ser validada com o jurídico.</p>
             ${IRPF.papel === 'financeiro' ? '' : '<button class="btn btn-primario" type="submit">Salvar</button>'}</form>
+          <form class="cartao" id="formProc"><h3>Procuração no e-CAC (dados da SCONT)</h3>
+            <p style="font-size:12.5px;color:var(--muted)">Aparecem na página “Como fornecer a procuração”, aberta pelo formulário de captação. É quem o cliente indica como <strong>outorgado</strong> no e-CAC.</p>
+            <div class="form-grade">
+              ${IRPF.campo('Nome do outorgado', 'proc_nome', c.procuracao_outorgado?.valor?.nome ?? '', { extra: 'maxlength="150"' })}
+              ${IRPF.campo('CPF ou CNPJ do outorgado', 'proc_doc', c.procuracao_outorgado?.valor?.documento ?? '', { extra: 'inputmode="numeric" maxlength="18" placeholder="Somente números ou formatado"' })}</div>
+            ${['administrador', 'coordenador'].includes(IRPF.papel) ? '<button class="btn btn-primario" type="submit">Salvar</button>' : ''}</form>
           ${ex ? `<form class="cartao" id="formBloq"><h3>Download pelo cliente — Exercício ${ex.exercicio}</h3>
             <label style="display:flex;gap:8px"><input type="checkbox" name="bloq" ${ex.bloquear_download_sem_pagamento ? 'checked' : ''} ${dis}> Bloquear o download da declaração e do recibo até a confirmação do pagamento</label>
             <p style="font-size:12.5px;color:var(--muted)">Vale só para o download. A transmissão à Receita nunca depende do pagamento.</p>
@@ -151,6 +157,16 @@ IRPF.Financeiro = {
                 await salvarCfg('politica_cobranca', f.pol.value || null);
                 await salvarCfg('cadencia_lembretes', f.lemb.value && f.lembmax.value ? { dias_entre: num(f.lemb.value), maximo: num(f.lembmax.value) } : null);
                 await salvarCfg('retencao_meses', num(f.ret.value)); IRPF.avisar('Parâmetros salvos.');
+            } catch (x) { IRPF.falha(x); }
+        };
+        document.getElementById('formProc').onsubmit = async e => {
+            e.preventDefault(); const f = e.target;
+            try {
+                const doc = f.proc_doc.value.replace(/\D/g, ''), nome = f.proc_nome.value.trim();
+                if (doc && ![11, 14].includes(doc.length)) throw new Error('Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).');
+                if (doc && !nome) throw new Error('Informe também o nome do outorgado.');
+                await salvarCfg('procuracao_outorgado', doc ? { nome, documento: doc.length === 14 ? doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') } : null);
+                IRPF.avisar('Dados da procuração salvos.');
             } catch (x) { IRPF.falha(x); }
         };
         document.getElementById('formBloq')?.addEventListener('submit', async e => {

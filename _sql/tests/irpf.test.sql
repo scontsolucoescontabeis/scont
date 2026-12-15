@@ -346,6 +346,7 @@ BEGIN
     -- Histórico e auditoria
     PERFORM public.t_ok(public.t_cnt(format('SELECT 1 FROM public.irpf_historico_etapas WHERE processo_id = %L', pa)) = 11, 'historico_registra_toda_transicao');
     PERFORM public.t_ok(public.t_cnt(format('SELECT 1 FROM public.irpf_historico_etapas WHERE processo_id = %L AND override AND override_gate = ''financeiro_nao_quitado''', pa)) = 1, 'historico_marca_override');
+    PERFORM public.t_login('a0');   -- a auditoria só é lida pelo administrador
     PERFORM public.t_ok(public.t_cnt(format($q$SELECT 1 FROM public.irpf_audit_log WHERE processo_id = %L AND acao = 'override_gate' AND usuario_id = %L$q$, pa, public.t_id('c0'))) = 1, 'auditoria_registra_override');
     PERFORM public.t_ok(public.t_cnt(format($q$SELECT 1 FROM public.irpf_audit_log WHERE processo_id = %L AND acao = 'aprovacao_cliente' AND usuario_id = %L$q$, pa, public.t_id('ca'))) = 1, 'auditoria_registra_aprovacao_do_cliente');
     PERFORM public.t_ok(public.t_cnt(format($q$SELECT 1 FROM public.irpf_audit_log WHERE processo_id = %L AND tabela = 'irpf_processos' AND acao = 'UPDATE' AND antes ? 'etapa_atual'$q$, pa)) >= 11, 'auditoria_registra_antes_e_depois_da_etapa');
@@ -395,7 +396,9 @@ BEGIN
     PERFORM public.t_login('c0');
     PERFORM public.irpf_mudar_etapa(pb, 5::smallint, 'Cliente enviará depois; prazo final próximo', TRUE);
     PERFORM public.t_ok((SELECT override_gate FROM public.irpf_historico_etapas WHERE processo_id = pb ORDER BY id DESC LIMIT 1) = 'documentos_obrigatorios_pendentes', 'override_documento_no_historico');
+    PERFORM public.t_login('a0');
     PERFORM public.t_ok(public.t_cnt(format($q$SELECT 1 FROM public.irpf_audit_log WHERE processo_id = %L AND acao = 'override_gate'$q$, pb)) = 1, 'override_documento_na_auditoria');
+    PERFORM public.t_login('c0');
 
     -- recibo é inegociável: nem coordenador conclui sem recibo
     PERFORM public.t_forcar_etapa(pb, 9);
@@ -867,6 +870,66 @@ BEGIN
     UPDATE public.irpf_exercicios SET status = 'encerrado' WHERE id = v_dst;
     PERFORM public.t_login('t0');
     PERFORM public.t_erro(format($q$SELECT public.irpf_clonar_exercicio(%L, %L)$q$, v_org, v_dst), 'IR002', 'destino_encerrado_nao_recebe');
+END $$;
+
+-- 19. Captação: dados do outorgado da procuração e-CAC na página pública ---------------
+DO $$
+DECLARE v_ex UUID; v_camp UUID; v_tok TEXT; v_r JSONB;
+BEGIN
+    PERFORM public.t_super();
+    SELECT id INTO v_ex FROM public.irpf_exercicios ORDER BY exercicio DESC LIMIT 1;
+    INSERT INTO public.irpf_campanhas (exercicio_id, nome, assunto, mensagem, status) VALUES (v_ex, 'Outorgado', 'a', 'b', 'ativa') RETURNING id INTO v_camp;
+    INSERT INTO public.irpf_campanha_destinatarios (campanha_id, nome, email, status_envio, enviado_em) VALUES (v_camp, 'Fulano', 'out@teste.com', 'enviado', now()) RETURNING token INTO v_tok;
+    UPDATE public.irpf_config SET valor = '{"nome":"SCONT Teste","documento":"11.222.333/0001-81"}'::jsonb WHERE chave = 'procuracao_outorgado';
+    EXECUTE 'SET LOCAL ROLE anon';
+    v_r := public.irpf_captacao_obter(v_tok);
+    PERFORM public.t_ok(v_r -> 'outorgado' ->> 'documento' = '11.222.333/0001-81', 'pagina_publica_recebe_outorgado');
+    PERFORM public.t_ok(public.irpf_captacao_obter(repeat('0', 32)) IS NULL, 'token_invalido_nao_revela_outorgado');
+    PERFORM public.t_super();
+    PERFORM public.t_login('p1');
+    PERFORM public.t_ok(public.t_rows($q$UPDATE public.irpf_config SET valor = '{}'::jsonb WHERE chave = 'procuracao_outorgado'$q$) = 0, 'preparador_nao_altera_outorgado');
+END $$;
+
+-- 20. Auditoria: somente administrador, com filtros por cliente e usuário ---------------
+DO $$
+DECLARE v_ex UUID; v_c UUID; v_p UUID; v_a0 UUID; n INT;
+BEGIN
+    PERFORM public.t_super();
+    SELECT id INTO v_ex FROM public.irpf_exercicios ORDER BY exercicio DESC LIMIT 1;
+    PERFORM public.t_login('a0'); v_a0 := auth.uid();
+    INSERT INTO public.irpf_contribuintes (nome, cpf) VALUES ('Auditado Silva', '77880010076') RETURNING id INTO v_c;
+    INSERT INTO public.irpf_processos (contribuinte_id, exercicio_id) VALUES (v_c, v_ex) RETURNING id INTO v_p;
+    UPDATE public.irpf_contribuintes SET observacoes = 'alterado' WHERE id = v_c;
+
+    -- quem não é administrador não lê nem busca
+    PERFORM public.t_login('c0');
+    PERFORM public.t_erro($q$SELECT * FROM public.irpf_auditoria_buscar()$q$, '42501', 'coordenador_nao_busca_auditoria');
+    PERFORM public.t_erro($q$SELECT * FROM public.irpf_auditoria_usuarios()$q$, '42501', 'coordenador_nao_lista_usuarios_da_auditoria');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_audit_log') = 0, 'coordenador_nao_le_tabela_de_auditoria');
+    PERFORM public.t_login('t0');
+    PERFORM public.t_erro($q$SELECT * FROM public.irpf_auditoria_buscar()$q$, '42501', 'atendimento_nao_busca_auditoria');
+    PERFORM public.t_login('p1');
+    PERFORM public.t_erro($q$SELECT * FROM public.irpf_auditoria_buscar()$q$, '42501', 'preparador_nao_busca_auditoria');
+    PERFORM public.t_login('ca');
+    PERFORM public.t_erro($q$SELECT * FROM public.irpf_auditoria_buscar()$q$, '42501', 'cliente_nao_busca_auditoria');
+    PERFORM public.t_super(); EXECUTE 'SET LOCAL ROLE anon';
+    PERFORM public.t_erro($q$SELECT * FROM public.irpf_auditoria_buscar()$q$, '42501', 'anon_nao_busca_auditoria');
+
+    -- administrador: filtros
+    PERFORM public.t_login('a0');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_auditoria_buscar()') > 0, 'admin_busca_auditoria');
+    PERFORM public.t_ok(public.t_cnt(format($q$SELECT 1 FROM public.irpf_auditoria_buscar(p_contribuinte => %L)$q$, v_c)) >= 3, 'filtro_por_cliente_traz_cadastro_e_processo');
+    PERFORM public.t_ok(public.t_cnt(format($q$SELECT 1 FROM public.irpf_auditoria_buscar(p_contribuinte => %L) WHERE contribuinte_nome <> 'Auditado Silva'$q$, v_c)) = 0, 'filtro_por_cliente_so_traz_o_cliente');
+    PERFORM public.t_ok(public.t_cnt(format($q$SELECT 1 FROM public.irpf_auditoria_buscar(p_usuario => %L) WHERE usuario_id IS DISTINCT FROM %L$q$, v_a0, v_a0)) = 0
+        AND public.t_cnt(format($q$SELECT 1 FROM public.irpf_auditoria_buscar(p_usuario => %L)$q$, v_a0)) > 0, 'filtro_por_usuario');
+    PERFORM public.t_ok(public.t_cnt(format($q$SELECT 1 FROM public.irpf_auditoria_buscar(p_contribuinte => %L, p_acoes => ARRAY['UPDATE']) WHERE acao <> 'UPDATE'$q$, v_c)) = 0
+        AND public.t_cnt(format($q$SELECT 1 FROM public.irpf_auditoria_buscar(p_contribuinte => %L, p_acoes => ARRAY['UPDATE'])$q$, v_c)) >= 1, 'filtro_por_acao');
+    PERFORM public.t_ok(public.t_cnt($q$SELECT 1 FROM public.irpf_auditoria_buscar(p_busca => 'Auditado Silva')$q$) >= 3, 'busca_livre_por_nome_do_cliente');
+    PERFORM public.t_ok(public.t_cnt($q$SELECT 1 FROM public.irpf_auditoria_buscar(p_de => now() + interval '1 day')$q$) = 0, 'filtro_por_periodo');
+    PERFORM public.t_ok((SELECT count(*) FROM public.irpf_auditoria_buscar(p_limite => 2)) = 2, 'paginacao_respeita_limite');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_auditoria_usuarios()') >= 1, 'admin_lista_usuarios_da_auditoria');
+    -- a auditoria segue imutável
+    PERFORM public.t_erro($q$DELETE FROM public.irpf_audit_log$q$, '42501', 'auditoria_continua_sem_delete');
 END $$;
 
 ROLLBACK;

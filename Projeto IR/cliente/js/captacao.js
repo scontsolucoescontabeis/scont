@@ -12,7 +12,37 @@ function cpfValido(v) {
 const fmtCpf = v => { const c = so(v).slice(0, 11); return c.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); };
 const fmtTel = v => { const d = so(v).slice(0, 11); if (d.length <= 2) return d ? `(${d}` : ''; if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`; const k = d.length > 10 ? 7 : 6; return `(${d.slice(0, 2)}) ${d.slice(2, k)}-${d.slice(k)}`; };
 const alerta = (m, tipo = 'erro') => { const a = $('alerta'); a.hidden = !m; a.textContent = m || ''; a.className = 'cli-alerta ' + tipo; };
-const tela = id => ['carregando', 'invalido', 'inicio', 'formCad', 'fim'].forEach(x => $(x).hidden = x !== id);
+const tela = id => ['carregando', 'invalido', 'inicio', 'formCad', 'docs', 'fim'].forEach(x => $(x).hidden = x !== id);
+const CATEGORIAS = { informe_rendimentos: 'Comprovante de rendimentos anual', informe_bancario: 'Informe bancário / investimentos', financeiro: 'Documento financeiro',
+    saude: 'Despesas médicas', educacao: 'Despesas com educação', declaracao_anterior: 'Declaração / recibo do ano anterior', bens: 'Bens e direitos', outros: 'Outros documentos' };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let msgFinal = '';
+const linkProc = 'procuracao-ecac.html?t=' + encodeURIComponent(TOKEN);
+['lnkProc', 'lnkProc2'].forEach(i => { const a = $(i); if (a) a.href = linkProc; });
+$('d_cat').innerHTML = Object.entries(CATEGORIAS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+function docs(msg, final) { msgFinal = final; $('docsMsg').textContent = msg; tela('docs'); alerta(''); }
+
+// Envia um arquivo por vez à função pública (o token do link é a única credencial; o servidor valida tudo de novo).
+async function enviarDocs() {
+    alerta('');
+    const arqs = [...$('d_arq').files];
+    if (!arqs.length) return alerta('Selecione ao menos um arquivo.');
+    const cat = $('d_cat').value, btn = $('btDocs'); btn.disabled = true;
+    for (const f of arqs) {
+        const li = document.createElement('li'); li.textContent = `${f.name}: enviando…`; $('d_lista').appendChild(li);
+        if (f.size > 10 * 1024 * 1024) { li.textContent = `${f.name}: acima de 10 MB (não enviado)`; continue; }
+        if (!/\.(pdf|jpe?g|png)$/i.test(f.name)) { li.textContent = `${f.name}: formato não aceito (use PDF, JPG ou PNG)`; continue; }
+        const fd = new FormData(); fd.append('t', TOKEN); fd.append('categoria', cat); fd.append('arquivo', f);
+        try {
+            const r = await fetch(SUPABASE_URL + '/functions/v1/irpf-captacao-upload', { method: 'POST', headers: { apikey: SUPABASE_KEY }, body: fd });
+            const j = await r.json().catch(() => ({}));
+            li.textContent = r.ok && j.ok ? `✓ ${f.name} enviado (${CATEGORIAS[cat]})` : `${f.name}: ${j.erro || 'não foi possível enviar'}`;
+        } catch (_) { li.textContent = `${f.name}: falha de conexão, tente de novo`; }
+    }
+    $('d_arq').value = ''; btn.disabled = false;
+}
+$('btDocs').onclick = enviarDocs;
+$('btConcluir').onclick = () => fim(msgFinal);
 const fim = msg => { $('fimMsg').textContent = msg; tela('fim'); alerta(''); };
 const erroTxt = e => (e && e.message) ? e.message.replace(/^.*?:\s*/, '') : 'Não foi possível concluir. Tente novamente em instantes.';
 let dados = null;
@@ -30,7 +60,7 @@ async function recusar() {
     dados = data;
     $('exercicio').textContent = data.exercicio ? `(exercício ${data.exercicio})` : '';
     $('ola').textContent = `Olá, ${data.nome}!`;
-    if (data.cadastrado) return fim('Já recebemos o seu cadastro. Nossa equipe entrará em contato com a proposta. Obrigado!');
+    if (data.cadastrado) return docs('Já recebemos o seu cadastro. Se quiser, envie abaixo os seus documentos.', 'Obrigado! Nossa equipe entrará em contato com a proposta.');
     if (data.resposta === 'sem_interesse') return fim('Você informou que não tem interesse. Se mudar de ideia, fale com a SCONT.');
     $('f_nome').value = data.nome || ''; $('f_email').value = data.email || '';
     $('perfis').innerHTML = (data.perfis || []).map(p => `<label><input type="checkbox" name="perfis" value="${p.codigo.replace(/[^a-z0-9_]/gi, '')}"> <span></span></label>`).join('');
@@ -64,6 +94,6 @@ $('formCad').addEventListener('submit', async e => {
         whatsapp: so(f.whatsapp.value), perfis: [...f.querySelectorAll('[name=perfis]:checked')].map(i => i.value), consentimento: true } });
     btn.disabled = false;
     if (error) return alerta(erroTxt(error));
-    fim(data && data.ja_cadastrado ? 'Já recebemos o seu cadastro. Nossa equipe entrará em contato com a proposta. Obrigado!'
-        : 'Cadastro recebido! Nossa equipe vai preparar a sua proposta e entrar em contato em breve. Obrigado pelo interesse.');
+    docs(data && data.ja_cadastrado ? 'Já recebemos o seu cadastro.' : 'Cadastro recebido! Nossa equipe vai preparar a sua proposta e entrar em contato em breve.',
+        'Obrigado pelo interesse! Nossa equipe entrará em contato com a proposta. Você pode voltar a este link para enviar mais documentos.');
 });

@@ -69,17 +69,65 @@ IRPF.Processos = {
         } else {
             area.innerHTML = `<div class="kanban">${IRPF.etapas.map(e => {
                 const col = itens.filter(p => p.etapa_atual === e.codigo);
-                return `<section class="coluna" aria-label="${IRPF.esc(e.nome)}"><h3><span>${String(e.codigo).padStart(2, '0')} · ${IRPF.esc(e.nome)}</span><small>${col.length}</small></h3>
-                  <div class="cards">${col.map(p => `<button class="card-proc${this.slaVencido(p) ? ' sla-vencido' : ''}${p.situacao === 'pendente_cliente' ? ' pausado' : ''}" data-id="${p.id}">
+                return `<section class="coluna" data-etapa="${e.codigo}" aria-label="${IRPF.esc(e.nome)}"><h3><span>${String(e.codigo).padStart(2, '0')} · ${IRPF.esc(e.nome)}</span><small>${col.length}</small></h3>
+                  <div class="cards">${col.map(p => `<div class="card-proc${this.slaVencido(p) ? ' sla-vencido' : ''}${p.situacao === 'pendente_cliente' ? ' pausado' : ''}" data-id="${p.id}" role="button" tabindex="0" ${this.podeArrastar() ? 'draggable="true" title="Clique para abrir ou arraste para outra etapa"' : ''}>
                     <strong>${IRPF.esc(p.irpf_contribuintes?.nome)}</strong>
                     <span class="meta">${IRPF.esc(IRPF.nomeEquipe(p.preparador_id))}${p.prazo_interno ? ' · prazo ' + IRPF.fmtData(p.prazo_interno) : ''}</span><br>
                     ${this.chipCompl(p)}${p.situacao !== 'ativo' ? `<span class="chip chip-neutro">${IRPF.esc(IRPF.SITUACOES[p.situacao])}</span>` : ''}
                     ${this.slaVencido(p) ? '<span class="chip chip-critico">SLA vencido</span>' : ''}
                     ${p.prioridade === 'urgente' || p.prioridade === 'alta' ? `<span class="chip chip-atencao">${IRPF.esc(IRPF.PRIORIDADES[p.prioridade])}</span>` : ''}
-                  </button>`).join('')}</div></section>`;
+                  </div>`).join('')}</div></section>`;
             }).join('')}</div>`;
         }
-        area.querySelectorAll('[data-id]').forEach(el => el.onclick = () => IRPF.mostrar('processo', el.dataset.id));
+        area.querySelectorAll('[data-id]').forEach(el => {
+            el.onclick = () => IRPF.mostrar('processo', el.dataset.id);
+            if (el.matches('.card-proc')) el.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); IRPF.mostrar('processo', el.dataset.id); } };
+        });
+        if (this.visao !== 'lista') this.ligarArrastar(area);
+    },
+
+    // ---------- Arrastar o cartão para outra etapa (mesmas regras do botão "Mover etapa") ----------
+    podeArrastar() { return ['administrador', 'coordenador', 'preparador', 'revisor', 'atendimento'].includes(IRPF.papel); },
+    ligarArrastar(area) {
+        if (!this.podeArrastar()) return;
+        let arrastando = null;
+        area.querySelectorAll('.card-proc').forEach(c => {
+            c.ondragstart = ev => { arrastando = c.dataset.id; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', arrastando); c.classList.add('arrastando'); };
+            c.ondragend = () => { arrastando = null; c.classList.remove('arrastando'); area.querySelectorAll('.coluna.alvo').forEach(x => x.classList.remove('alvo')); };
+        });
+        area.querySelectorAll('.coluna').forEach(col => {
+            col.ondragover = ev => { if (!arrastando) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; col.classList.add('alvo'); };
+            col.ondragleave = ev => { if (!col.contains(ev.relatedTarget)) col.classList.remove('alvo'); };
+            col.ondrop = ev => {
+                ev.preventDefault(); col.classList.remove('alvo');
+                const id = arrastando || ev.dataTransfer.getData('text/plain'); arrastando = null;
+                if (id) this.moverArrastando(id, Number(col.dataset.etapa));
+            };
+        });
+    },
+    async moverArrastando(id, para) {
+        const p = this.itens.find(x => x.id === id); if (!p || p.etapa_atual === para) return;
+        const nome = p.irpf_contribuintes?.nome || 'o processo';
+        if (p.situacao !== 'ativo') return IRPF.avisar(`${nome} está "${IRPF.SITUACOES[p.situacao]}": retome o processo antes de mudar de etapa.`, 'erro');
+        if (para > p.etapa_atual + 1) return IRPF.avisar('Só é possível avançar uma etapa por vez. Solte o cartão na etapa seguinte.', 'erro');
+        let motivo = null;
+        if (para < p.etapa_atual) {      // retorno (retrabalho): exige motivo
+            const ok = await IRPF.dialogo('Voltar etapa', `<p>Voltar <strong>${IRPF.esc(nome)}</strong> de “${IRPF.esc(IRPF.etapaNome(p.etapa_atual))}” para “${IRPF.esc(IRPF.etapaNome(para))}”?</p>
+                <div class="campo"><label for="c_motivo_v">Motivo (obrigatório) *</label><textarea id="c_motivo_v" name="motivo" rows="3" required></textarea></div>`, {
+                ok: 'Voltar etapa',
+                aoEnviar: form => { const v = form.motivo.value.trim(); if (!v) { IRPF.erroCampo(form, 'motivo', 'Informe o motivo'); return false; } motivo = v; } });
+            if (!ok) return;
+        }
+        let { error } = await IRPF.sb.rpc('irpf_mudar_etapa', { p_processo: id, p_para: para, p_motivo: motivo, p_override: false });
+        if (error && error.code === 'IR001' && ['administrador', 'coordenador'].includes(IRPF.papel)) {
+            const m = await IRPF.Processo.pedirExcecao(error.message);       // regra de passagem não satisfeita: exceção auditada
+            if (!m) return;
+            ({ error } = await IRPF.sb.rpc('irpf_mudar_etapa', { p_processo: id, p_para: para, p_motivo: m, p_override: true }));
+        }
+        if (error) return IRPF.avisar(IRPF.erroTexto(error), 'erro');
+        IRPF.avisar(`${nome}: movido para ${IRPF.etapaNome(para)}.`);
+        const r = await IRPF.sb.from('irpf_processos').select('*, irpf_contribuintes(nome, cpf)').eq('exercicio_id', IRPF.exercicioId).order('created_at', { ascending: false });
+        if (!r.error) { this.itens = r.data || []; this.desenhar(); }
     },
 
     // Renovação: cria, no exercício selecionado, processos novos (etapa 01) a partir dos de outro exercício.
