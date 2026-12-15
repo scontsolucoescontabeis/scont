@@ -79,10 +79,10 @@ IRPF.Contribuintes = {
         const ro = IRPF.podeEditarContribuinte() ? '' : 'disabled';
         const html = `<div class="form-grade">
             ${IRPF.campo('Nome completo', 'nome', c.nome, { obrigatorio: true, largo: true, extra: ro })}
-            ${IRPF.campo('CPF', 'cpf', IRPF.fmtCpf(c.cpf), { obrigatorio: true, extra: `inputmode="numeric" maxlength="14" ${ro}` })}
+            ${IRPF.campo('CPF', 'cpf', IRPF.fmtCpf(c.cpf), { obrigatorio: true, extra: `data-mask="cpf" inputmode="numeric" maxlength="14" ${ro}` })}
             ${IRPF.campo('Data de nascimento', 'data_nascimento', c.data_nascimento || '', { tipo: 'date', extra: ro })}
             ${IRPF.campo('E-mail', 'email', c.email || '', { tipo: 'email', extra: ro })}
-            ${IRPF.campo('WhatsApp', 'whatsapp', c.whatsapp || '', { extra: `inputmode="tel" ${ro}` })}
+            ${IRPF.campo('WhatsApp', 'whatsapp', IRPF.fmtTel(c.whatsapp || ''), { extra: `data-mask="tel" inputmode="tel" maxlength="15" placeholder="(00) 00000-0000" ${ro}` })}
             ${IRPF.selecao('Empresa vinculada (opcional)', 'codigo_empresa',
                 empresas.map(e => [e.codigo_empresa, `${e.codigo_empresa} — ${e.nome_empresa}`]), c.codigo_empresa || '', { vazio: 'Nenhuma', largo: true })}
             ${IRPF.selecao('Procuração e-CAC', 'procuracao_status', Object.entries(IRPF.PROCURACAO), c.procuracao_status)}
@@ -158,7 +158,7 @@ IRPF.Contribuintes = {
         const d = dep || { nome: '', cpf: '', parentesco: '', data_nascimento: '' };
         await IRPF.dialogo(dep ? 'Editar dependente' : 'Novo dependente', `<div class="form-grade">
             ${IRPF.campo('Nome', 'nome', d.nome, { obrigatorio: true, largo: true })}
-            ${IRPF.campo('CPF (opcional)', 'cpf', IRPF.fmtCpf(d.cpf || ''), { extra: 'inputmode="numeric" maxlength="14"' })}
+            ${IRPF.campo('CPF (opcional)', 'cpf', IRPF.fmtCpf(d.cpf || ''), { extra: 'data-mask="cpf" inputmode="numeric" maxlength="14"' })}
             ${IRPF.campo('Parentesco', 'parentesco', d.parentesco || '')}
             ${IRPF.campo('Nascimento', 'data_nascimento', d.data_nascimento || '', { tipo: 'date' })}</div>`, {
             aoEnviar: async form => {

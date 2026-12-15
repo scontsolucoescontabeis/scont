@@ -33,7 +33,7 @@ Object.assign(IRPF.Financeiro, {
             <h3 style="margin-top:16px">Limiares de alerta da triagem</h3>
             <p style="font-size:12.5px;color:var(--muted)">Só disparam o alerta se o valor estiver preenchido. São alertas operacionais, não cálculo de imposto.</p>
             <div class="form-grade">${Object.entries(this.LIMIARES).map(([k, t]) =>
-                IRPF.campo(t, 'lia_' + k, lia[k]?.valor ?? '', { tipo: 'number', extra: `min="0" step="0.01" ${dis}` })).join('')}</div>
+                IRPF.campo(t, 'lia_' + k, lia[k]?.valor ?? '', { tipo: 'moeda', extra: dis })).join('')}</div>
             <label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" name="conf" ${Object.values(lia).some(v => v && v.confirmar_na_norma) ? '' : 'checked'} ${dis}> Valores conferidos na norma</label>
             <h3 style="margin-top:16px">Limites de obrigatoriedade (JSON)</h3>
             <div class="campo"><textarea name="lob" rows="5" class="mono" aria-label="Limites de obrigatoriedade em JSON" ${dis}>${IRPF.esc(JSON.stringify(ex.limites_obrigatoriedade || {}, null, 2))}</textarea></div>
@@ -59,7 +59,7 @@ Object.assign(IRPF.Financeiro, {
                 const novosLia = { ...lia };
                 for (const k of Object.keys(this.LIMIARES)) {
                     const v = f['lia_' + k].value;
-                    novosLia[k] = { ...(lia[k] || {}), valor: v === '' ? null : Number(v), confirmar_na_norma: !f.conf.checked };
+                    novosLia[k] = { ...(lia[k] || {}), valor: IRPF.num(v), confirmar_na_norma: !f.conf.checked };
                 }
                 const campos = {
                     entrega_inicio: f.ini.value || null, entrega_fim: f.fim.value || null,

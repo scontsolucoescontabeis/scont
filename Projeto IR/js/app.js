@@ -30,6 +30,28 @@ window.IRPF = {
         return v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     },
 
+    // ---- Máscaras (CPF, telefone e moeda) ----
+    moedaTxt(v) { return v == null || v === '' || isNaN(Number(v)) ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+    num(v) { const s = String(v ?? '').trim(); if (!s) return null; const n = Number(s.replace(/\./g, '').replace(',', '.')); return isNaN(n) ? null : n; },
+    fmtTel(v) {
+        const d = IRPF.soDigitos(v).slice(0, 11);
+        if (d.length <= 2) return d.length ? `(${d}` : '';
+        if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+        const k = d.length > 10 ? 7 : 6;
+        return `(${d.slice(0, 2)}) ${d.slice(2, k)}-${d.slice(k)}`;
+    },
+    aplicarMascara(el) {
+        const m = el.dataset && el.dataset.mask; if (!m) return;
+        let v = el.value;
+        if (m === 'cpf') v = IRPF.fmtCpf(v);
+        else if (m === 'tel') v = IRPF.fmtTel(v);
+        else if (m === 'moeda') {
+            const d = IRPF.soDigitos(v).replace(/^0+/, '').padStart(3, '0');
+            v = IRPF.soDigitos(v).replace(/^0+/, '') ? (Number(d.slice(0, -2) + '.' + d.slice(-2))).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+        }
+        if (v !== el.value) el.value = v;
+    },
+
     // ---- CPF ----
     soDigitos(v) { return String(v || '').replace(/\D/g, ''); },
     cpfValido(v) {
@@ -102,6 +124,7 @@ window.IRPF = {
         return IRPF.dialogo('Confirmar', `<p>${IRPF.esc(msg)}</p>`, { ok, aoEnviar: () => true });
     },
     campo(rotulo, nome, valor = '', { tipo = 'text', obrigatorio = false, largo = false, extra = '' } = {}) {
+        if (tipo === 'moeda') { tipo = 'text'; valor = IRPF.moedaTxt(valor); extra += ' data-mask="moeda" inputmode="numeric" placeholder="0,00" autocomplete="off"'; }
         return `<div class="campo${largo ? ' largo' : ''}"><label for="c_${nome}">${IRPF.esc(rotulo)}${obrigatorio ? ' *' : ''}</label>
           <input id="c_${nome}" name="${nome}" type="${tipo}" value="${IRPF.esc(valor)}" ${obrigatorio ? 'required' : ''} ${extra}>
           <span class="erro" data-erro="${nome}"></span></div>`;
@@ -155,6 +178,7 @@ window.IRPF = {
     },
 
     async iniciar() {
+        document.addEventListener('input', e => IRPF.aplicarMascara(e.target));
         const auth = await PortalAuthGuard.init(1);
         if (!auth) return;
         document.getElementById('authOverlay')?.remove();

@@ -63,7 +63,7 @@ Object.assign(IRPF.Processo, {
             <p>Resultado da declaração: <strong>${IRPF.esc(this.RESULTADOS[p.resultado] || 'não informado')}</strong>${p.valor_resultado != null ? ' · ' + IRPF.fmtBRL(p.valor_resultado) : ''}</p>
             <form id="formRest"><div class="grade-2">
               <div class="campo"><label for="r_lote">Lote de restituição</label><input id="r_lote" type="number" min="1" step="1" value="${pos.restituicao_lote ?? ''}" ${dis}></div>
-              <div class="campo"><label for="r_val">Valor restituído (R$)</label><input id="r_val" type="number" min="0" step="0.01" value="${pos.restituicao_valor ?? ''}" ${dis}></div></div>
+              <div class="campo"><label for="r_val">Valor restituído (R$)</label><input id="r_val" type="text" data-mask="moeda" inputmode="numeric" placeholder="0,00" value="${IRPF.moedaTxt(pos.restituicao_valor)}" ${dis}></div></div>
               ${pode ? '<button class="btn btn-primario" type="submit">Salvar restituição</button>' : ''}</form></div>
           <div class="cartao"><h3>Cotas do imposto a pagar</h3>
             ${cotas.length ? `<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Cota</th><th>Vencimento</th><th>Valor</th><th>Paga</th><th></th></tr></thead><tbody>
@@ -85,7 +85,7 @@ Object.assign(IRPF.Processo, {
         const fm = document.getElementById('formMalha'), fr = document.getElementById('formRest');
         if (pode) {
             fm.onsubmit = e => { e.preventDefault(); salvarPos({ malha_situacao: document.getElementById('m_sit').value || null, malha_consulta_em: document.getElementById('m_dt').value || null }); };
-            fr.onsubmit = e => { e.preventDefault(); salvarPos({ restituicao_lote: this.numOuNulo(document.getElementById('r_lote').value), restituicao_valor: this.numOuNulo(document.getElementById('r_val').value) }); };
+            fr.onsubmit = e => { e.preventDefault(); salvarPos({ restituicao_lote: this.numOuNulo(document.getElementById('r_lote').value), restituicao_valor: IRPF.num(document.getElementById('r_val').value) }); };
             document.getElementById('btGerarCotas').onclick = () => this.dialogoCota(null, cotas);
             area.querySelectorAll('[data-a=editar]').forEach(b => b.onclick = () => this.dialogoCota(cotas.find(x => x.id === b.closest('tr').dataset.id), cotas));
         }
@@ -110,13 +110,13 @@ Object.assign(IRPF.Processo, {
         return IRPF.dialogo(cota ? `Cota ${cota.numero}` : 'Nova cota', `
           <div class="campo"><label for="ct_n">Número da cota</label><input id="ct_n" name="numero" type="number" min="1" max="12" required value="${prox}" ${cota ? 'readonly' : ''}></div>
           <div class="campo"><label for="ct_v">Vencimento</label><input id="ct_v" name="vencimento" type="date" value="${cota?.vencimento || ''}"></div>
-          <div class="campo"><label for="ct_val">Valor (R$)</label><input id="ct_val" name="valor" type="number" min="0" step="0.01" value="${cota?.valor ?? ''}"></div>
+          <div class="campo"><label for="ct_val">Valor (R$)</label><input id="ct_val" name="valor" type="text" data-mask="moeda" inputmode="numeric" placeholder="0,00" value="${IRPF.moedaTxt(cota?.valor)}"></div>
           <label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" name="paga" ${cota?.paga ? 'checked' : ''}> Cota paga</label>
           <div class="campo"><label for="ct_pg">Paga em</label><input id="ct_pg" name="paga_em" type="date" value="${cota?.paga_em || ''}"></div>`, {
             aoEnviar: async form => {
                 const f = new FormData(form), paga = f.get('paga') === 'on';
                 const reg = { processo_id: this.p.id, numero: Number(f.get('numero')), vencimento: f.get('vencimento') || null,
-                    valor: this.numOuNulo(f.get('valor')), paga, paga_em: paga ? (f.get('paga_em') || null) : null };
+                    valor: IRPF.num(f.get('valor')), paga, paga_em: paga ? (f.get('paga_em') || null) : null };
                 const { error } = await IRPF.sb.from('irpf_cotas').upsert(reg, { onConflict: 'processo_id,numero' });
                 if (error) throw error;
                 IRPF.avisar('Cota salva.'); this.desenhar();
