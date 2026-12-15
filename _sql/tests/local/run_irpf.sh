@@ -12,7 +12,7 @@ for f in 00_supabase_stub 01_fixtures_tabelas_atuais 03_fixtures_irpf; do psql_ 
 psql_ -d irpf_test -q < _sql/add_ferramenta_irpf.sql
 # 2x: tudo deve ser idempotente
 for i in 1 2; do
-  for f in schema_irpf schema_irpf_fluxo schema_irpf_seed schema_irpf_storage schema_irpf_ajuste_bloqueio schema_irpf_front schema_irpf_cliente schema_irpf_financeiro; do
+  for f in schema_irpf schema_irpf_fluxo schema_irpf_seed schema_irpf_storage schema_irpf_ajuste_bloqueio schema_irpf_front schema_irpf_cliente schema_irpf_financeiro schema_irpf_captacao; do
     psql_ -d irpf_test -q < _sql/$f.sql >/dev/null
   done
 done

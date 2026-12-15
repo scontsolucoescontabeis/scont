@@ -665,5 +665,83 @@ BEGIN
     PERFORM public.t_erro(format($q$INSERT INTO public.irpf_comunicacoes (processo_id, canal, tipo, enviado_por) VALUES (%L, 'sms', 'aviso', auth.uid())$q$, pa), '23514', 'canal_invalido_recusado');
 END $$;
 
+-- 15. Captação por campanha (Fase 9) ---------------------------------------------
+DO $$
+DECLARE v_ex UUID; v_camp UUID; v_d1 UUID; v_d2 UUID; v_t1 TEXT; v_t2 TEXT; v_r JSONB; v_proc UUID; v_n INT;
+BEGIN
+    PERFORM public.t_super();
+    SELECT id INTO v_ex FROM public.irpf_exercicios ORDER BY exercicio DESC LIMIT 1;
+
+    -- equipe de captação cria campanha e destinatários; preparador, revisor, financeiro e sem papel não
+    PERFORM public.t_login('t0');
+    INSERT INTO public.irpf_campanhas (exercicio_id, nome, assunto, mensagem, status, criado_por)
+    VALUES (v_ex, 'Campanha teste', 'IRPF na SCONT', 'Olá {{nome}}', 'ativa', public.t_id('t0')) RETURNING id INTO v_camp;
+    INSERT INTO public.irpf_campanha_destinatarios (campanha_id, nome, email) VALUES (v_camp, 'Lead Um', 'um@teste.com') RETURNING id, token INTO v_d1, v_t1;
+    INSERT INTO public.irpf_campanha_destinatarios (campanha_id, nome, email) VALUES (v_camp, 'Lead Dois', 'dois@teste.com') RETURNING id, token INTO v_d2, v_t2;
+    PERFORM public.t_erro(format($q$INSERT INTO public.irpf_campanha_destinatarios (campanha_id, nome, email) VALUES (%L, 'Dup', 'UM@teste.com')$q$, v_camp), '23505', 'email_duplicado_na_campanha');
+    PERFORM public.t_login('p1');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_campanhas') = 0, 'preparador_nao_le_campanhas');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_campanha_destinatarios') = 0, 'preparador_nao_le_destinatarios');
+    PERFORM public.t_erro(format($q$INSERT INTO public.irpf_campanhas (exercicio_id, nome, assunto, mensagem) VALUES (%L,'x','x','x')$q$, v_ex), '42501', 'preparador_nao_cria_campanha');
+    PERFORM public.t_login('f0');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_campanha_destinatarios') = 0, 'financeiro_nao_le_destinatarios');
+    PERFORM public.t_login('ca');
+    PERFORM public.t_ok(public.t_cnt('SELECT 1 FROM public.irpf_campanha_destinatarios') = 0, 'cliente_nao_le_destinatarios');
+
+    -- público (anon): nenhuma tabela, só as funções com token
+    PERFORM public.t_super();
+    EXECUTE 'SET LOCAL ROLE anon';
+    PERFORM public.t_erro('SELECT 1 FROM public.irpf_campanha_destinatarios', '42501', 'anon_nao_le_destinatarios');
+    PERFORM public.t_erro('SELECT 1 FROM public.irpf_campanhas', '42501', 'anon_nao_le_campanhas');
+    PERFORM public.t_erro('SELECT 1 FROM public.irpf_perfis', '42501', 'anon_nao_le_perfis');
+    PERFORM public.t_erro($q$INSERT INTO public.irpf_campanha_destinatarios (campanha_id, nome, email) VALUES (gen_random_uuid(),'x','x@x.com')$q$, '42501', 'anon_nao_grava_destinatario');
+    PERFORM public.t_ok(public.irpf_captacao_obter(v_t1) IS NULL, 'envio_pendente_nao_abre_pagina');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_captacao_confirmar(%L, '{}'::jsonb)$q$, v_t1), 'IR002', 'sem_envio_nao_confirma');
+    PERFORM public.t_super();
+    UPDATE public.irpf_campanha_destinatarios SET status_envio = 'enviado', enviado_em = now() WHERE campanha_id = v_camp;
+
+    EXECUTE 'SET LOCAL ROLE anon';
+    PERFORM public.t_ok(public.irpf_captacao_obter('token-inexistente') IS NULL, 'token_invalido_retorna_nulo');
+    v_r := public.irpf_captacao_obter(v_t1);
+    PERFORM public.t_ok(v_r ->> 'nome' = 'Lead Um' AND jsonb_array_length(v_r -> 'perfis') > 0, 'token_valido_mostra_dados_minimos');
+    PERFORM public.t_ok(NOT (v_r ? 'token') AND NOT (v_r ? 'processo_id'), 'pagina_nao_vaza_token_nem_processo');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_captacao_confirmar(%L, '{"nome":"Lead Um","cpf":"39053344705","email":"um@teste.com","data_nascimento":"1980-05-10"}'::jsonb)$q$, v_t1), 'IR002', 'sem_consentimento_nao_confirma');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_captacao_confirmar(%L, '{"nome":"Lead Um","cpf":"11111111111","email":"um@teste.com","data_nascimento":"1980-05-10","consentimento":true}'::jsonb)$q$, v_t1), 'IR002', 'cpf_invalido_recusado');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_captacao_confirmar(%L, '{"nome":"Lead Um","cpf":"39053344705","email":"semarroba","data_nascimento":"1980-05-10","consentimento":true}'::jsonb)$q$, v_t1), 'IR002', 'email_invalido_recusado');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_captacao_confirmar(%L, '{"nome":"Lead Um","cpf":"39053344705","email":"um@teste.com","data_nascimento":"2999-01-01","consentimento":true}'::jsonb)$q$, v_t1), 'IR002', 'nascimento_futuro_recusado');
+
+    -- confirmação: cria contribuinte e processo já na etapa 02 com triagem e checklist
+    v_r := public.irpf_captacao_confirmar(v_t1, '{"nome":"Lead Um","cpf":"390.533.447-05","email":"um@teste.com","whatsapp":"(61) 99999-8888","data_nascimento":"1980-05-10","perfis":["assalariado","inexistente"],"consentimento":true}'::jsonb);
+    PERFORM public.t_ok((v_r ->> 'ok')::BOOLEAN AND NOT (v_r ->> 'ja_cadastrado')::BOOLEAN, 'confirmacao_ok');
+    PERFORM public.t_super();
+    SELECT p.id INTO v_proc FROM public.irpf_processos p JOIN public.irpf_contribuintes c ON c.id = p.contribuinte_id WHERE c.cpf = '39053344705';
+    PERFORM public.t_ok(v_proc IS NOT NULL, 'processo_criado');
+    PERFORM public.t_ok((SELECT etapa_atual FROM public.irpf_processos WHERE id = v_proc) = 2, 'processo_na_etapa_proposta');
+    PERFORM public.t_ok((SELECT concluida AND (respostas ->> 'assalariado') = 'true' AND NOT (respostas ? 'inexistente') FROM public.irpf_triagem WHERE processo_id = v_proc), 'triagem_gravada_so_com_perfis_validos');
+    PERFORM public.t_ok((SELECT count(*) FROM public.irpf_processo_documentos WHERE processo_id = v_proc) > 0, 'checklist_gerado');
+    PERFORM public.t_ok((SELECT whatsapp FROM public.irpf_contribuintes WHERE cpf = '39053344705') = '61999998888', 'whatsapp_so_digitos');
+    PERFORM public.t_ok((SELECT resposta = 'interessado' AND processo_id = v_proc AND consentimento_em IS NOT NULL FROM public.irpf_campanha_destinatarios WHERE id = v_d1), 'destinatario_vinculado_e_consentimento');
+    PERFORM public.t_ok((SELECT count(*) FROM public.irpf_audit_log WHERE acao = 'captacao_confirmada' AND processo_id = v_proc) = 1, 'captacao_auditada');
+    PERFORM public.t_ok((SELECT count(*) FROM public.irpf_historico_etapas WHERE processo_id = v_proc AND etapa_para = 2) = 1, 'historico_01_para_02');
+    -- repetir o envio é idempotente (não duplica processo)
+    EXECUTE 'SET LOCAL ROLE anon';
+    v_r := public.irpf_captacao_confirmar(v_t1, '{"nome":"x"}'::jsonb);
+    PERFORM public.t_ok((v_r ->> 'ja_cadastrado')::BOOLEAN, 'reenvio_nao_duplica');
+    PERFORM public.t_super();
+    PERFORM public.t_ok((SELECT count(*) FROM public.irpf_processos p JOIN public.irpf_contribuintes c ON c.id = p.contribuinte_id WHERE c.cpf = '39053344705') = 1, 'um_unico_processo');
+
+    -- recusa: só funciona uma vez e depois impede confirmar
+    EXECUTE 'SET LOCAL ROLE anon';
+    PERFORM public.t_ok(public.irpf_captacao_recusar(v_t2), 'recusa_registrada');
+    PERFORM public.t_ok(NOT public.irpf_captacao_recusar(v_t2), 'recusa_so_uma_vez');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_captacao_confirmar(%L, '{"nome":"Lead Dois","cpf":"39053344705","email":"dois@teste.com","data_nascimento":"1980-05-10","consentimento":true}'::jsonb)$q$, v_t2), 'IR002', 'recusado_nao_confirma');
+
+    -- campanha encerrada derruba o link
+    PERFORM public.t_super();
+    UPDATE public.irpf_campanhas SET status = 'encerrada' WHERE id = v_camp;
+    EXECUTE 'SET LOCAL ROLE anon';
+    PERFORM public.t_ok(public.irpf_captacao_obter(v_t1) IS NULL, 'campanha_encerrada_fecha_link');
+END $$;
+
 ROLLBACK;
 SELECT 'IRPF: todos os testes passaram' AS resultado;

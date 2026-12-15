@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#8B3A3A">
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/x-icon" href="../../assets/favicon.ico" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="../css/irpf.css" /><link rel="stylesheet" href="../css/cliente.css" />
+  <style>.cli-login{max-width:600px}.cli-perfis{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 14px;margin:8px 0 14px}
+  .cli-perfis label{display:flex;gap:8px;align-items:flex-start;font-size:14px}.cli-lgpd{font-size:13px;color:var(--muted);display:flex;gap:8px;margin:10px 0}
+  .cli-acoes{display:flex;gap:10px;flex-wrap:wrap}.cli-acoes .btn{width:auto;flex:1 1 200px}</style>
+  <script src="../../supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><title>Declaração de Imposto de Renda — SCONT</title></head>
+<body class="cli"><div class="cli-login"><div class="cartao">
+  <img src="https://scontdf.com.br/wp-content/uploads/2019/11/logo-scont-1024x363.png" alt="SCONT">
+  <h2 id="titulo">Imposto de Renda Pessoa Física</h2>
+  <div id="alerta" class="cli-alerta" role="alert" hidden></div>
+  <p id="carregando">Carregando…</p>
+  <div id="invalido" hidden><p>Este link não é válido ou a campanha foi encerrada. Se precisar, fale com a SCONT.</p></div>
+  <div id="inicio" hidden>
+    <p id="ola"></p>
+    <p>A SCONT está disponibilizando o serviço de <strong>declaração de Imposto de Renda Pessoa Física</strong> <span id="exercicio"></span>. Cuidamos de tudo: conferência dos documentos, elaboração, revisão, transmissão e entrega.</p>
+    <p>Tem interesse? É só confirmar e preencher um cadastro rápido. Nossa equipe entra em contato com a proposta.</p>
+    <div class="cli-acoes"><button class="btn btn-primario" id="btInteresse" type="button">Tenho interesse</button>
+      <button class="btn" id="btSem" type="button">Não tenho interesse</button></div>
+  </div>
+  <form id="formCad" hidden novalidate>
+    <p>Preencha os dados mínimos para a nossa proposta.</p>
+    <div class="campo"><label for="f_nome">Nome completo *</label><input id="f_nome" name="nome" required autocomplete="name" maxlength="200"></div>
+    <div class="campo"><label for="f_cpf">CPF *</label><input id="f_cpf" name="cpf" required inputmode="numeric" maxlength="14" autocomplete="off" placeholder="000.000.000-00"></div>
+    <div class="campo"><label for="f_nasc">Data de nascimento *</label><input id="f_nasc" name="data_nascimento" type="date" required autocomplete="bday"></div>
+    <div class="campo"><label for="f_email">E-mail *</label><input id="f_email" name="email" type="email" required autocomplete="email" maxlength="200"></div>
+    <div class="campo"><label for="f_whats">WhatsApp</label><input id="f_whats" name="whatsapp" inputmode="tel" maxlength="15" placeholder="(00) 00000-0000" autocomplete="tel"></div>
+    <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:14px">No ano-calendário você teve (marque o que se aplica):</legend>
+      <div class="cli-perfis" id="perfis"></div></fieldset>
+    <label class="cli-lgpd"><input type="checkbox" id="f_lgpd" name="consentimento"> <span>Autorizo a SCONT a usar estes dados para entrar em contato, preparar a proposta e, se eu contratar, elaborar a minha declaração, conforme a Lei Geral de Proteção de Dados (LGPD). Posso pedir a exclusão a qualquer momento.</span></label>
+    <div class="cli-acoes"><button class="btn btn-primario" type="submit" id="btEnviar">Enviar cadastro</button>
+      <button class="btn" type="button" id="btVoltar">Voltar</button></div>
+  </form>
+  <div id="fim" hidden><p id="fimMsg"></p></div>
+</div></div>
+<script src="js/captacao.js"></script></body></html>

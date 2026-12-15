@@ -45,6 +45,7 @@ IRPF.Manual = {
           <p>O menu lateral tem as telas abaixo (algumas só aparecem para quem tem permissão):</p>
           ${T(['Tela', 'Para que serve', 'Quem vê'], [
             ['Processos', 'Quadro (kanban) e lista de todos os processos do exercício', 'Todos da equipe'],
+            ['Captação', 'Campanhas de e-mail para oferecer o serviço e captar interessados', 'Administrador, coordenador e atendimento'],
             ['Painel', 'Indicadores, carga da equipe, atrasos e exportação em CSV', 'Todos da equipe (cada um vê o que a sua permissão permite)'],
             ['Contribuintes', 'Cadastro dos clientes pessoa física', 'Todos da equipe (edição: administrador, coordenador, atendimento)'],
             ['Financeiro', 'Cobranças, parâmetros e exercício', 'Administrador, coordenador e financeiro'],
@@ -66,6 +67,19 @@ IRPF.Manual = {
           ${P(['Abra o contribuinte e vá em <strong>Área do cliente</strong>.', 'Confira o e-mail e clique em <strong>Convidar</strong>.', 'O cliente recebe um e-mail para definir a própria senha. A SCONT nunca vê nem define a senha dele.'])}
           ${D('Se aparecer a mensagem de que o e-mail já pertence à equipe ou a outro portal, use outro e-mail para o cliente: a área do IRPF é separada.')}
           <p>Pode reenviar o convite quantas vezes for preciso (por exemplo, se o link expirou).</p>`],
+
+        ['captacao', '5A. Captação por campanha de e-mail (etapa 01)', `
+          <p>A tela <strong>Captação</strong> oferece o serviço de IRPF aos clientes por e-mail. Quem confirma interesse preenche um cadastro online e <strong>o processo já nasce na etapa 02 (Proposta e contratação)</strong>, com a triagem e o checklist de documentos prontos.</p>
+          <h4>Montar e enviar uma campanha</h4>
+          ${P(['Abra <strong>Captação</strong> e clique em <strong>+ Nova campanha</strong>.', 'Preencha o nome, o assunto e a mensagem. Use <code>{{nome}}</code> para o primeiro nome do destinatário. O botão “Tenho interesse” e o aviso de descadastro são acrescentados sozinhos.', 'Dentro da campanha, monte a lista: <strong>+ De contribuintes</strong> (cadastro do IRPF com e-mail), <strong>+ Da Mala Direta</strong> (contatos já cadastrados lá) ou <strong>+ Colar lista</strong> (uma pessoa por linha, <code>Nome;email</code>). Repetidos e e-mails inválidos são ignorados.', 'Clique em <strong>Ativar campanha</strong>. Os links só funcionam com a campanha ativa.', 'Clique em <strong>Enviar e-mails</strong> e confirme. O envio é feito um a um e o resultado aparece na lista (Enviado ou Falhou). Quem falhou pode ser reenviado pelo mesmo botão.'])}
+          ${A('O envio não pode ser desfeito. Confira assunto, mensagem e lista antes de confirmar. Quem já recebeu ou disse que não tem interesse não recebe de novo.')}
+          <h4>O que o cliente vê</h4>
+          <p>O e-mail traz um link próprio (individual e secreto). Na página, o cliente escolhe <strong>Tenho interesse</strong> ou <strong>Não tenho interesse</strong>. Se tiver interesse, preenche nome, CPF, data de nascimento, e-mail, WhatsApp, o que teve no ano (perfis da triagem) e marca a autorização LGPD. Ao enviar, o sistema:</p>
+          <ul><li>cria o contribuinte (ou reaproveita o que já existe com o mesmo CPF, sem alterar os dados dele);</li><li>abre o processo do exercício e grava a triagem;</li><li>gera o checklist de documentos e leva o processo à <strong>etapa 02</strong>;</li><li>registra o consentimento (data e versão do termo) e a captação na auditoria.</li></ul>
+          <p>Se o contribuinte já tinha processo original no exercício, nada é duplicado: o destinatário é só vinculado ao processo existente.</p>
+          <h4>Acompanhar</h4>
+          <p>A lista da campanha mostra, por pessoa, o envio e a resposta (Interessado, com link para o processo, ou Sem interesse). Os cartões do topo somam lista, enviados, falhas, interessados, sem interesse e sem resposta. Depois da captação, siga com o honorário e o aceite na etapa 02.</p>
+          ${D('Encerre a campanha quando terminar: os links já enviados deixam de funcionar.')}`],
 
         ['processos', '6. Processos: quadro e lista', `
           <p>A tela <strong>Processos</strong> mostra todos os processos do exercício. Há duas visões, que se alternam pelo botão no topo:</p>

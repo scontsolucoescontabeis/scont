@@ -83,3 +83,9 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 ## Manual do usuário
 
 - Tela **Manual** no menu lateral (js/manual.js): 27 seções com índice, busca e impressão/PDF — papéis, fluxo das 10 etapas e regras de passagem, financeiro, exercício, comunicações, painel, pós-entrega, área do cliente, mensagens de erro, FAQ e glossário. Ao mudar uma regra do módulo, atualize o manual.
+
+## Captação por campanha de e-mail
+
+- Tela **Captação** (administrador, coordenador, atendimento): campanhas com lista de destinatários (contribuintes, contatos da Mala Direta ou lista colada) e envio pela Edge Function `enviar-mala-direta-brevo` (a chave da Brevo fica no servidor).
+- Página pública `cliente/captacao.html?t=<token>`: o cliente confirma interesse e preenche o cadastro mínimo; ao salvar, o banco cria contribuinte, processo e triagem e leva à **etapa 02**. Sem login: o acesso é só pelas funções `irpf_captacao_obter/recusar/confirmar`, que exigem o token; as tabelas não têm acesso público.
+- SQL: `_sql/schema_irpf_captacao.sql` (tabelas `irpf_campanhas` e `irpf_campanha_destinatarios` com RLS, testes na seção 15). Consentimento LGPD (data e versão) fica no destinatário.
