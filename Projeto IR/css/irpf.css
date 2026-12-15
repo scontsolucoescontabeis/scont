@@ -105,3 +105,19 @@ dialog.dlg::backdrop{background:rgba(44,62,80,.45)}
 .toast{pointer-events:auto;background:var(--secondary);color:#fff;padding:10px 16px;border-radius:3px;font-size:13.5px;max-width:calc(100vw - 24px)}
 .toast-erro{background:var(--danger)}
 @media (max-width:760px){.app{flex-direction:column}.sidebar{width:100%;height:auto;position:static}.main{padding:16px}}
+
+/* Manual do usuário */
+.man-layout{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:start}
+.man-toc{position:sticky;top:8px;max-height:calc(100vh - 24px);overflow:auto}
+.man-toc ul{list-style:none;margin:10px 0 0;padding:0}
+.man-toc li{margin:2px 0}
+.man-toc a{display:block;padding:5px 6px;font-size:13px;color:#2C3E50;text-decoration:none}
+.man-toc a:hover{background:rgba(139,58,58,.08)}
+.man-sec h3{font-size:16px;text-transform:none;letter-spacing:0;color:#8B3A3A;margin:0 0 10px}
+.man-sec h4{margin:16px 0 6px;font-size:14px}
+.man-sec p,.man-sec li{line-height:1.6}
+.man-passos{padding-left:22px}.man-passos li{margin:4px 0}
+.man-dica,.man-atencao{padding:9px 12px;margin:10px 0;border-left:4px solid #2C3E50;background:#eef2f5;font-size:13.5px}
+.man-atencao{border-left-color:#8B3A3A;background:#f7eceb}
+@media (max-width:900px){.man-layout{grid-template-columns:1fr}.man-toc{position:static;max-height:none}}
+@media print{.sidebar,.man-toc,.cab .btn,#aviso{display:none!important}.man-layout{display:block}.man-sec{break-inside:avoid-page;border:none}}
