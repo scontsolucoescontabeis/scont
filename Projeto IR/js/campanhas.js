@@ -39,7 +39,7 @@ IRPF.Campanhas = {
             ${IRPF.campo('Assunto do e-mail', 'assunto', c?.assunto || 'A SCONT faz a sua declaração de Imposto de Renda', { obrigatorio: true, largo: true })}
             <div class="campo largo"><label for="c_mensagem">Mensagem (use {{nome}} para o nome do destinatário) *</label>
               <textarea id="c_mensagem" name="mensagem" rows="9" required>${IRPF.esc(c?.mensagem || this.MSG_PADRAO)}</textarea></div></div>
-            <p style="font-size:12.5px;color:var(--muted)">O botão “Tenho interesse” e o aviso de descadastro são adicionados automaticamente ao e-mail.</p>`, {
+            <p style="font-size:12.5px;color:var(--muted)">O link de resposta, a assinatura e o aviso de descadastro são adicionados automaticamente ao e-mail (formato simples, para chegar na caixa de entrada).</p>`, {
             aoEnviar: async form => {
                 const f = Object.fromEntries(new FormData(form));
                 const reg = { nome: f.nome.trim(), assunto: f.assunto.trim(), mensagem: f.mensagem.trim() };
@@ -160,14 +160,18 @@ IRPF.Campanhas = {
     },
 
     // ---------- Envio ----------
+    // E-mail enxuto, em tom de mensagem pessoal: sem logo, sem botão colorido, sem imagens e com o link em texto simples.
+    // Isso reduz a chance de o Gmail classificar como "Promoções" (a entrega em si depende também da autenticação do domínio).
     corpoEmail(camp, d) {
-        const link = this.linkPublico(d.token);
-        const texto = IRPF.esc(camp.mensagem).replace(/\{\{\s*nome\s*\}\}/gi, IRPF.esc(d.nome.split(' ')[0])).replace(/\n/g, '<br>');
-        const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#2C3E50;line-height:1.6">
-          <h2 style="color:#8B3A3A">SCONT Soluções Contábeis</h2><p>${texto}</p>
-          <p style="text-align:center;margin:28px 0"><a href="${link}" style="background:#8B3A3A;color:#fff;padding:13px 30px;border-radius:6px;text-decoration:none;font-weight:700;display:inline-block">Tenho interesse</a></p>
-          <p style="font-size:12px;color:#777">Se preferir não receber esta oferta, abra o link acima e clique em “Não tenho interesse”.</p></div>`;
-        return { html, text: camp.mensagem.replace(/\{\{\s*nome\s*\}\}/gi, d.nome.split(' ')[0]) + '\n\nResponda pelo link: ' + link };
+        const link = this.linkPublico(d.token), primeiro = d.nome.split(' ')[0], re = /\{\{\s*nome\s*\}\}/gi;
+        const texto = IRPF.esc(camp.mensagem).replace(re, IRPF.esc(primeiro)).replace(/\n/g, '<br>');
+        const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#222;line-height:1.55">${texto}<br><br>
+          Para responder, acesse: <a href="${link}">${link}</a><br><br>
+          Atenciosamente,<br>Equipe SCONT Soluções Contábeis<br><br>
+          <span style="font-size:12px;color:#666">Se não quiser mais receber mensagens sobre este assunto, acesse o link acima e informe que não tem interesse.</span></div>`;
+        const text = camp.mensagem.replace(re, primeiro) + '\n\nPara responder, acesse: ' + link
+            + '\n\nAtenciosamente,\nEquipe SCONT Soluções Contábeis\n\nSe não quiser mais receber mensagens sobre este assunto, acesse o link e informe que não tem interesse.';
+        return { html, text };
     },
 
     async enviar(camp, lista) {
