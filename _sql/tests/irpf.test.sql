@@ -817,5 +817,57 @@ BEGIN
     PERFORM public.t_erro($q$DELETE FROM public.irpf_historico_etapas$q$, 'IR002', 'historico_continua_imutavel');
 END $$;
 
+-- 18. Clonar processos para um novo exercício ----------------------------------------
+DO $$
+DECLARE v_org UUID; v_dst UUID; v_c1 UUID; v_c2 UUID; v_c3 UUID; v_p1 UUID; v_p2 UUID; v_p3 UUID; v_r JSONB; v_n INT; v_prep UUID;
+BEGIN
+    PERFORM public.t_super();
+    SELECT id INTO v_org FROM public.irpf_exercicios ORDER BY exercicio DESC LIMIT 1;
+    INSERT INTO public.irpf_exercicios (exercicio, ano_calendario, status) VALUES (2098, 2097, 'planejado') RETURNING id INTO v_dst;
+    SELECT user_id INTO v_prep FROM public.irpf_membros WHERE papel = 'preparador' AND ativo LIMIT 1;
+    INSERT INTO public.irpf_contribuintes (nome, cpf) VALUES ('Clone Um', '55660030017') RETURNING id INTO v_c1;
+    INSERT INTO public.irpf_contribuintes (nome, cpf) VALUES ('Clone Dois', '55660030106') RETURNING id INTO v_c2;
+    INSERT INTO public.irpf_contribuintes (nome, cpf) VALUES ('Clone Tres', '55660030289') RETURNING id INTO v_c3;
+    INSERT INTO public.irpf_processos (contribuinte_id, exercicio_id, preparador_id, prioridade) VALUES (v_c1, v_org, v_prep, 'alta') RETURNING id INTO v_p1;
+    INSERT INTO public.irpf_processos (contribuinte_id, exercicio_id) VALUES (v_c2, v_org) RETURNING id INTO v_p2;
+    INSERT INTO public.irpf_processos (contribuinte_id, exercicio_id) VALUES (v_c3, v_org) RETURNING id INTO v_p3;
+    INSERT INTO public.irpf_triagem (processo_id, respostas, concluida) VALUES (v_p1, '{"assalariado": true}'::jsonb, TRUE);
+    PERFORM set_config('irpf.via_rpc', '1', TRUE);
+    UPDATE public.irpf_processos SET situacao = 'cancelado', situacao_motivo = 'teste' WHERE id = v_p3;
+    PERFORM set_config('irpf.via_rpc', '', TRUE);
+
+    PERFORM public.t_login('p1');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_clonar_exercicio(%L, %L)$q$, v_org, v_dst), '42501', 'preparador_nao_clona');
+    PERFORM public.t_login('ca');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_clonar_exercicio(%L, %L)$q$, v_org, v_dst), '42501', 'cliente_nao_clona');
+    PERFORM public.t_super(); EXECUTE 'SET LOCAL ROLE anon';
+    PERFORM public.t_erro(format($q$SELECT public.irpf_clonar_exercicio(%L, %L)$q$, v_org, v_dst), '42501', 'anon_nao_clona');
+
+    PERFORM public.t_login('t0');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_clonar_exercicio(%L, %L)$q$, v_org, v_org), 'IR002', 'clonar_exige_exercicios_diferentes');
+    v_r := public.irpf_clonar_exercicio(v_org, v_dst, ARRAY[v_p1, v_p2, v_p3]);
+    PERFORM public.t_ok((v_r ->> 'criados')::INT = 2, 'clona_dois_processos');
+    PERFORM public.t_ok(jsonb_array_length(v_r -> 'ignorados') = 1 AND v_r -> 'ignorados' -> 0 ->> 'motivo' LIKE 'Processo cancelado%', 'cancelado_na_origem_e_ignorado');
+    PERFORM public.t_super();
+    PERFORM public.t_ok((SELECT etapa_atual = 1 AND situacao = 'ativo' AND prioridade = 'alta' AND preparador_id IS NOT DISTINCT FROM v_prep AND clonado_de_id = v_p1
+        FROM public.irpf_processos WHERE contribuinte_id = v_c1 AND exercicio_id = v_dst), 'clone_nasce_na_etapa_01_com_equipe_e_prioridade');
+    PERFORM public.t_ok((SELECT NOT concluida AND (respostas ->> 'assalariado') = 'true' FROM public.irpf_triagem t JOIN public.irpf_processos p ON p.id = t.processo_id
+        WHERE p.contribuinte_id = v_c1 AND p.exercicio_id = v_dst), 'triagem_copiada_nao_concluida');
+    PERFORM public.t_ok(NOT EXISTS (SELECT 1 FROM public.irpf_processo_documentos d JOIN public.irpf_processos p ON p.id = d.processo_id WHERE p.exercicio_id = v_dst)
+        AND NOT EXISTS (SELECT 1 FROM public.irpf_cobrancas c JOIN public.irpf_processos p ON p.id = c.processo_id WHERE p.exercicio_id = v_dst), 'clone_nao_copia_documentos_nem_cobranca');
+    PERFORM public.t_ok((SELECT count(*) FROM public.irpf_audit_log WHERE acao = 'exercicio_clonado') >= 1, 'clonagem_auditada');
+
+    -- repetir não duplica
+    PERFORM public.t_login('t0');
+    v_r := public.irpf_clonar_exercicio(v_org, v_dst, ARRAY[v_p1, v_p2]);
+    PERFORM public.t_ok((v_r ->> 'criados')::INT = 0 AND jsonb_array_length(v_r -> 'ignorados') = 2, 'repetir_nao_duplica');
+
+    -- destino encerrado
+    PERFORM public.t_super();
+    UPDATE public.irpf_exercicios SET status = 'encerrado' WHERE id = v_dst;
+    PERFORM public.t_login('t0');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_clonar_exercicio(%L, %L)$q$, v_org, v_dst), 'IR002', 'destino_encerrado_nao_recebe');
+END $$;
+
 ROLLBACK;
 SELECT 'IRPF: todos os testes passaram' AS resultado;
