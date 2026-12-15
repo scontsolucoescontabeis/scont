@@ -12,9 +12,10 @@ IRPF.Financeiro = {
     async render(alvo) {
         alvo.innerHTML = `<div class="cab"><h2>Financeiro<span class="sub">Honorários do exercício selecionado</span></h2></div>
           <div class="abas" role="tablist"><button class="aba${this.aba === 'cobrancas' ? ' ativa' : ''}" data-aba="cobrancas">Cobranças</button>
-            <button class="aba${this.aba === 'parametros' ? ' ativa' : ''}" data-aba="parametros">Parâmetros</button></div><div id="finArea"></div>`;
+            <button class="aba${this.aba === 'parametros' ? ' ativa' : ''}" data-aba="parametros">Parâmetros</button>
+            <button class="aba${this.aba === 'exercicio' ? ' ativa' : ''}" data-aba="exercicio">Exercício</button></div><div id="finArea"></div>`;
         alvo.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { this.aba = b.dataset.aba; this.render(alvo); });
-        await (this.aba === 'cobrancas' ? this.cobrancas(document.getElementById('finArea')) : this.parametros(document.getElementById('finArea')));
+        await this[this.aba](document.getElementById('finArea'));
     },
 
     // ---------- Cobranças ----------

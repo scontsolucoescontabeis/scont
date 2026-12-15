@@ -61,7 +61,7 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 ## Fase 6 — comunicações por e-mail (WhatsApp fica para depois)
 
 - Edge Function `irpf-lembretes` (supabase/functions) com dois modos: `cron` (diário) e `manual` (botão na aba **Comunicações** do processo; administrador/coordenador/atendimento). Todo envio ou falha entra em `irpf_comunicacoes` e os envios entram na auditoria.
-- O cron manda lembrete de pendência (processo “pendente do cliente”) e de honorários vencidos, **somente se a SCONT definir** `irpf_config.cadencia_lembretes` no formato `{"intervalo_dias": N, "maximo": M}`. Sem isso, nada é enviado.
+- O cron manda lembrete de pendência (processo “pendente do cliente”) e de honorários vencidos, **somente se a SCONT definir** `irpf_config.cadencia_lembretes` no formato `{"dias_entre": N, "maximo": M}` (campos “Dias entre lembretes” e “Máximo” em Financeiro → Parâmetros). Sem isso, nada é enviado.
 - O e-mail usa o novo tipo `irpf_comunicado` da função `enviar-email` (texto padronizado, sem CPF, valores ou senha).
 - Agendamento: `_sql/schema_irpf_cron.sql` (pg_cron, 11:30 UTC). WhatsApp não foi implementado: depende da escolha do canal (Meta oficial ou Evolution).
 - **Para entrar em produção:** deploy de `irpf-lembretes` e de `enviar-email` (novo tipo) e execução de `schema_irpf_cron.sql`.
@@ -75,3 +75,7 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 - Aba **Pós-entrega** (a partir da etapa 09): situação da malha, restituição (lote e valor), cotas do imposto a pagar e abertura de **retificadora** (novo processo vinculado, original intacto). O cliente lê só o próprio processo; quem grava é a equipe com acesso de edição.
 - Sem SQL novo: as tabelas `irpf_pos_entrega` e `irpf_cotas` já tinham RLS (testes na seção 14).
 - Não implementado: clonar o processo para um novo exercício.
+
+## Parâmetros do exercício
+
+- Financeiro → Parâmetros → aba **Exercício** (só o administrador grava): datas de entrega, lotes de restituição, vencimentos das cotas, limiares de alerta, limites de obrigatoriedade (JSON), referência da IN, situação e a marcação “parâmetros definidos”, que remove o aviso “aguardando a IN”. Sem SQL novo; a política de RLS de `irpf_exercicios` já limita a escrita ao administrador.

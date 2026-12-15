@@ -106,11 +106,11 @@ window.IRPF = {
           <input id="c_${nome}" name="${nome}" type="${tipo}" value="${IRPF.esc(valor)}" ${obrigatorio ? 'required' : ''} ${extra}>
           <span class="erro" data-erro="${nome}"></span></div>`;
     },
-    selecao(rotulo, nome, opcoes, valor = '', { vazio = null, largo = false } = {}) {
+    selecao(rotulo, nome, opcoes, valor = '', { vazio = null, largo = false, extra = '' } = {}) {
         const ops = (vazio != null ? [['', vazio]] : []).concat(opcoes)
             .map(([v, t]) => `<option value="${IRPF.esc(v)}" ${String(v) === String(valor ?? '') ? 'selected' : ''}>${IRPF.esc(t)}</option>`).join('');
         return `<div class="campo${largo ? ' largo' : ''}"><label for="c_${nome}">${IRPF.esc(rotulo)}</label>
-          <select id="c_${nome}" name="${nome}">${ops}</select></div>`;
+          <select id="c_${nome}" name="${nome}" ${extra}>${ops}</select></div>`;
     },
     erroCampo(form, nome, msg) {
         const el = form.querySelector(`[data-erro="${nome}"]`);
