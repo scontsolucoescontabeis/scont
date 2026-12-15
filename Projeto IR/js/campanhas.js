@@ -172,7 +172,7 @@ IRPF.Campanhas = {
     paramsEmail(camp, d) {
         const primeiro = d.nome.split(' ')[0];
         const msg = camp.mensagem.replace(/^\s*Ol[áa],?\s*\{\{\s*nome\s*\}\}\s*[!.,]?\s*/i, '').replace(/\{\{\s*nome\s*\}\}/gi, primeiro).trim();
-        return { tipo: 'irpf_comunicado', titulo: camp.assunto, mensagem: msg, link: this.linkPublico(d.token), botao: 'Quero saber mais / Responder', quebras: true };
+        return { tipo: 'irpf_comunicado', titulo: camp.assunto, mensagem: msg, link: this.linkPublico(d.token) + '&a=sim', botao: '✓ Tenho interesse', link2: this.linkPublico(d.token) + '&a=nao', botao2: 'Não tenho interesse', quebras: true };
     },
 
     async enviar(camp, lista) {

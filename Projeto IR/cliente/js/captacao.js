@@ -35,7 +35,12 @@ async function recusar() {
     $('f_nome').value = data.nome || ''; $('f_email').value = data.email || '';
     $('perfis').innerHTML = (data.perfis || []).map(p => `<label><input type="checkbox" name="perfis" value="${p.codigo.replace(/[^a-z0-9_]/gi, '')}"> <span></span></label>`).join('');
     [...$('perfis').querySelectorAll('span')].forEach((s, i) => s.textContent = data.perfis[i].nome);
+    // Botões do e-mail: "Tenho interesse" abre direto o formulário; "Não tenho interesse" pede a confirmação
+    // na página (um clique no link nunca registra recusa sozinho: antivírus de e-mail abrem links).
+    const acao = new URLSearchParams(location.search).get('a');
+    if (acao === 'sim') { tela('formCad'); $('f_cpf').focus(); return; }
     tela('inicio');
+    if (acao === 'nao') alerta('Para confirmar que você não tem interesse, clique em “Não tenho interesse” abaixo.');
 })();
 
 $('btInteresse').onclick = () => { alerta(''); tela('formCad'); $('f_cpf').focus(); };

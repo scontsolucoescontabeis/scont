@@ -290,12 +290,12 @@ function montarHtml(cfg: Record<string, string>, params: Record<string, unknown>
     // Texto livre escapado; sem dados sensíveis (nada de CPF, valores de imposto ou senhas).
     if (tipo === 'irpf_comunicado') {
         const titulo   = _escapeHtml((params.titulo as string) || 'Comunicado');
-        // quebras: converte 
- em <br> (campanhas de captação têm parágrafos); o texto já está escapado.
-        const mensagem = _escapeHtml((params.mensagem as string) || '').replace(/
-/g, params.quebras ? '<br>' : '
-');
+        // quebras: converte quebra de linha em <br> (campanhas de captação têm parágrafos); o texto já está escapado.
+        const mensagem = _escapeHtml((params.mensagem as string) || '').replace(/\n/g, params.quebras ? '<br>' : '\n');
         const botao    = _escapeHtml((params.botao as string) || 'Acessar minha área');
+        const link2    = (params.link2 as string) || '';
+        const link2Ok  = /^https:\/\//.test(link2) ? link2.replace(/"/g, '%22') : '';
+        const botao2   = _escapeHtml((params.botao2 as string) || '');
         const link     = (params.link as string) || '';
         const linkOk   = /^https:\/\//.test(link) ? link.replace(/"/g, '%22') : '';
         return _cabecalho(nomeRemetente) + `
@@ -307,6 +307,9 @@ function montarHtml(cfg: Record<string, string>, params: Record<string, unknown>
             <a href="${linkOk}" style="background-color:#f5eae9;color:#4e1820;border:2px solid #4e1820;padding:13px 34px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;display:inline-block;">
               ${botao}
             </a>
+            ${link2Ok && botao2 ? `<a href="${link2Ok}" style="background-color:#ffffff;color:#6b7280;border:2px solid #d1d5db;padding:13px 34px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;display:inline-block;margin-left:8px;">
+              ${botao2}
+            </a>` : ''}
           </td></tr></table>` : ''}
         ` + _rodape(nomeRemetente) + _fechamento();
     }
