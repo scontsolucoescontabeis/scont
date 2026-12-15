@@ -39,7 +39,7 @@ IRPF.Campanhas = {
             ${IRPF.campo('Assunto do e-mail', 'assunto', c?.assunto || 'Sobre a sua declaração de Imposto de Renda', { obrigatorio: true, largo: true })}
             <div class="campo largo"><label for="c_mensagem">Mensagem (use {{nome}} para o nome do destinatário) *</label>
               <textarea id="c_mensagem" name="mensagem" rows="9" required>${IRPF.esc(c?.mensagem || this.MSG_PADRAO)}</textarea></div></div>
-            <p style="font-size:12.5px;color:var(--muted)">O link de resposta e a assinatura são adicionados automaticamente ao e-mail (formato simples, sem aviso de descadastro, para chegar na caixa de entrada). Evite palavras de venda (“oferta”, “promoção”, “grátis”) e pontos de exclamação.</p>`, {
+            <p style="font-size:12.5px;color:var(--muted)">O e-mail usa o mesmo modelo dos lembretes (cabeçalho SCONT, “Olá, nome”, sua mensagem e um botão de resposta). Não escreva a saudação: ela já vem pronta. Evite palavras de venda (“oferta”, “promoção”, “grátis”) e pontos de exclamação.</p>`, {
             aoEnviar: async form => {
                 const f = Object.fromEntries(new FormData(form));
                 const reg = { nome: f.nome.trim(), assunto: f.assunto.trim(), mensagem: f.mensagem.trim() };
@@ -167,20 +167,12 @@ IRPF.Campanhas = {
             } });
     },
 
-    // ---------- Envio ----------
-    // E-mail enxuto, em tom de mensagem pessoal: sem logo, sem botão colorido, sem imagens e com o link em texto simples.
-    // Isso reduz a chance de o Gmail classificar como "Promoções" (a entrega em si depende também da autenticação do domínio).
-    corpoEmail(camp, d) {
-        // Mensagem pessoal: sem "descadastro/receber mensagens" (o Gmail associa a inscrição/newsletter),
-        // sem URL longa à mostra (o link vai no texto) e sem imagens, botões ou formatação de marketing.
-        const link = this.linkPublico(d.token), primeiro = d.nome.split(' ')[0], re = /\{\{\s*nome\s*\}\}/gi;
-        const texto = IRPF.esc(camp.mensagem).replace(re, IRPF.esc(primeiro)).replace(/\n/g, '<br>');
-        const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#222;line-height:1.55">${texto}<br><br>
-          Para nos responder, <a href="${link}">acesse este link</a>. Se não for do seu interesse, é só informar na mesma página.<br><br>
-          Atenciosamente,<br>Equipe SCONT Soluções Contábeis</div>`;
-        const text = camp.mensagem.replace(re, primeiro) + '\n\nPara nos responder, acesse: ' + link
-            + '\nSe não for do seu interesse, é só informar na mesma página.\n\nAtenciosamente,\nEquipe SCONT Soluções Contábeis';
-        return { html, text };
+    // Mesmo modelo HTML dos lembretes do IRPF (enviar-email, tipo irpf_comunicado): cabeçalho SCONT, título,
+    // "Olá, nome", mensagem, botão e rodapé. A saudação inicial do texto é removida para não duplicar o "Olá".
+    paramsEmail(camp, d) {
+        const primeiro = d.nome.split(' ')[0];
+        const msg = camp.mensagem.replace(/^\s*Ol[áa],?\s*\{\{\s*nome\s*\}\}\s*[!.,]?\s*/i, '').replace(/\{\{\s*nome\s*\}\}/gi, primeiro).trim();
+        return { tipo: 'irpf_comunicado', titulo: camp.assunto, mensagem: msg, link: this.linkPublico(d.token) + '&a=sim', botao: '✓ Tenho interesse', link2: this.linkPublico(d.token) + '&a=nao', botao2: 'Não tenho interesse', quebras: true };
     },
 
     async enviar(camp, lista) {
@@ -189,10 +181,9 @@ IRPF.Campanhas = {
         let ok = 0, falhas = 0;
         for (const [i, d] of lista.entries()) {
             IRPF.aviso(`Enviando ${i + 1} de ${lista.length}…`);
-            const { html, text } = this.corpoEmail(camp, d);
             let erro = null;
             try {
-                const { data, error } = await IRPF.sb.functions.invoke('enviar-mala-direta-brevo', { body: { destinatarios: [{ email: d.email, nome: d.nome }], assunto: camp.assunto, htmlContent: html, textContent: text } });
+                const { data, error } = await IRPF.sb.functions.invoke('enviar-email', { body: { destinatario: d.email, nomeDestinatario: d.nome, assunto: camp.assunto, params: this.paramsEmail(camp, d) } });
                 if (error || !data?.ok) erro = (data && data.error) || 'Falha no envio';
             } catch (e) { erro = 'Falha de rede no envio'; }
             const { error: eu } = await IRPF.sb.from('irpf_campanha_destinatarios').update(erro
