@@ -106,6 +106,12 @@ IRPF.Manual = {
           ${A('O Gmail pode mandar o e-mail para a aba “Promoções” ou “Spam”, principalmente se o remetente não for um endereço do domínio da SCONT autenticado. Avise os destinatários para procurar também nessas abas e marcar o e-mail como “não é promoção”.')}`],
 
         ['processos', '7. Processos: quadro e lista', `
+          <h4>Mover o processo arrastando</h4>
+          <p>No <strong>Quadro</strong>, segure o cartão com o mouse e solte na coluna da etapa de destino. Clicar no cartão continua abrindo o processo. As regras são as mesmas do botão <strong>Mover etapa</strong>:</p>
+          <ul><li><strong>Avançar:</strong> só uma etapa por vez (solte na coluna seguinte). Se faltar algo exigido pela etapa (por exemplo, documentos obrigatórios), a mensagem aparece; administrador e coordenador podem autorizar uma <strong>exceção</strong>, com motivo, que fica na auditoria.</li>
+          <li><strong>Voltar:</strong> pode soltar em qualquer etapa anterior; o sistema pede o <strong>motivo</strong> do retorno.</li>
+          <li>Processo <em>Pendente do cliente</em>, dispensado ou cancelado não muda de etapa: retome-o antes.</li>
+          <li>Quem não pode movimentar (por exemplo, financeiro) não vê o cartão como arrastável. O banco confere o direito de cada papel em cada etapa.</li></ul>
           <h4>Renovar clientes de um exercício anterior</h4>
           <p>Na virada do ano, em vez de cadastrar tudo de novo, use <strong>Renovar clientes</strong> (administrador, coordenador e atendimento). Selecione antes, no filtro, o <strong>exercício novo</strong>; o botão cria processos <em>nele</em> a partir de outro exercício.</p>
           ${P(['Abra <strong>Processos</strong> e escolha o exercício de destino (o novo) no filtro do topo.','Clique em <strong>Renovar clientes</strong> e escolha o exercício de origem (por padrão, o anterior).','Confira a lista. Já vêm marcados os elegíveis; ficam bloqueados, com o motivo, os processos cancelados ou dispensados na origem, os contribuintes inativos e quem já tem processo no exercício novo.','Desmarque quem não será renovado e clique em <strong>Criar processos</strong>.'])}
@@ -275,18 +281,31 @@ IRPF.Manual = {
         ['equipe', '22. Equipe e papéis (administrador)', `
           ${P(['Abra <strong>Equipe</strong>. A lista traz usuários do Portal com acesso à ferramenta IRPF.', 'Escolha o papel de cada um: Administrador, Coordenador IR, Preparador, Revisor, Atendimento ou Financeiro.', 'Salve.'])}
           <p>A pessoa precisa ter o acesso à ferramenta liberado antes, em <strong>Gerenciar Acessos</strong> do portal. Para tirar alguém do IRPF, remova o papel ou o acesso.</p>`],
+        ['auditoria', '23. Auditoria (administrador)', `
+          <p>A tela <strong>Auditoria</strong> (menu lateral) é <strong>exclusiva do administrador</strong>: o banco recusa qualquer outro papel. Ela mostra todo o histórico de alterações do IRPF — quem fez, o quê, em qual cliente e quando. O registro não pode ser editado nem apagado.</p>
+          <h4>Como filtrar (os filtros se aplicam sozinhos, sem botão “buscar”)</h4>
+          ${T(['Filtro', 'Como usar'], [
+            ['Período', 'Botões <strong>Hoje</strong>, <strong>7 dias</strong>, <strong>30 dias</strong>, <strong>Tudo</strong> ou <strong>Período…</strong> (escolha as datas).'],
+            ['Cliente', 'Digite o nome e escolha na lista. Traz tudo o que aconteceu com aquele cliente: cadastro, processo, documentos, cobranças, e-mails e downloads.'],
+            ['Usuário', 'Escolha a pessoa da equipe. O número ao lado é a quantidade de registros dela.'],
+            ['O que aconteceu', 'Criou, Alterou, Excluiu, Etapas e exceções, Documentos e downloads, Comunicações ou Ações do cliente e captação.'],
+            ['Objeto', 'Processo, Contribuinte, Documento, Cobrança, Campanha, Parâmetro etc.'],
+            ['Busca livre', 'Procura por cliente, usuário, ação ou texto dos detalhes.']])}
+          ${P(['<strong>Atalho:</strong> clique no nome do cliente ou do usuário em qualquer linha para filtrar só por ele.','Os filtros ativos aparecem como etiquetas; clique em uma para removê-la, ou em <strong>Limpar filtros</strong>.','Clique em <strong>Detalhes</strong> numa linha para ver, campo a campo, o valor <em>antes</em> e <em>depois</em> da alteração.','Mostra 50 por vez; use <strong>Carregar mais</strong>. <strong>Exportar CSV</strong> baixa o que está filtrado (até 5.000 linhas).'])}
+          ${A('Dados sensíveis (como CPF e dados bancários) aparecem mascarados (***) na auditoria. Ações feitas pelo próprio cliente ou pelo sistema aparecem como “Sistema / cliente”. Se um contribuinte foi excluído, o registro continua e o cliente aparece como “Contribuinte removido”.')}`],
 
-        ['seguranca', '23. Segurança, LGPD e auditoria', `
+        ['seguranca', '24. Segurança, LGPD e auditoria', `
           <ul><li><strong>Controle de acesso:</strong> cada papel só enxerga e altera o que lhe cabe; o banco recusa o resto, mesmo que alguém tente burlar a tela.</li>
           <li><strong>Documentos:</strong> ficam em armazenamento privado. O download sempre passa por um link temporário de 5 minutos, e cada download é registrado (quem, quando, qual arquivo). Sem registro de auditoria, o link não é liberado.</li>
           <li><strong>Auditoria imutável:</strong> criação, alteração e exclusão de dados importantes, exceções e downloads ficam registrados e não podem ser editados nem apagados. Dados pessoais sensíveis aparecem mascarados nos registros.</li>
           <li><strong>LGPD:</strong> o cliente aceita o termo no primeiro acesso (a versão aceita fica registrada). O texto do termo precisa de revisão jurídica da SCONT.</li>
           <li><strong>CPF:</strong> mostrado mascarado nas listas para quem não precisa ver completo.</li>
           <li><strong>Página pública da captação:</strong> o acesso é só pelo link individual e secreto de cada destinatário. A página não lê nem grava tabelas diretamente; só confirma ou recusa o interesse daquele link. A autorização LGPD (data e versão do termo) fica registrada.</li>
+          <li><strong>Auditoria:</strong> só o administrador consulta (tela Auditoria). Ninguém altera nem apaga registros, nem o administrador.</li>
           <li><strong>Exclusões:</strong> a exclusão de contribuinte e de processo (com o motivo) fica registrada na auditoria, que não pode ser alterada nem apagada. Os arquivos do processo excluído são removidos do armazenamento.</li>
           <li><strong>Senhas:</strong> nunca guarde senha do gov.br nem de outros sistemas do cliente.</li></ul>`],
 
-        ['formatos', '24. Campos e formatos', `
+        ['formatos', '25. Campos e formatos', `
           ${T(['Campo', 'Formato', 'Observação'], [
             ['CPF', '000.000.000-00', 'Máscara automática; dígitos verificadores validados.'],
             ['WhatsApp', '(00) 00000-0000', 'Gravado apenas com números.'],
@@ -294,7 +313,7 @@ IRPF.Manual = {
             ['Datas', 'dd/mm/aaaa', 'Nos campos de data use o seletor do navegador.'],
             ['Arquivos', 'PDF, JPG, PNG, XLSX, XML, DEC', 'Até 15 MB por arquivo.']])}`],
 
-        ['erros', '25. Mensagens comuns e o que fazer', `
+        ['erros', '26. Mensagens comuns e o que fazer', `
           ${T(['Mensagem', 'Causa', 'Solução'], [
             ['Triagem (perfil) não preenchida', 'Etapa 01 sem triagem salva.', 'Preencha e salve a triagem.'],
             ['Honorário não definido', 'Etapa 02 sem cobrança.', 'Defina o honorário (ou cortesia).'],
@@ -319,7 +338,7 @@ IRPF.Manual = {
             ['Falhou (no envio da campanha)', 'A ferramenta de envio recusou ou houve falha de rede.', 'Confira o e-mail do destinatário e use Enviar e-mails de novo.'],
             ['Os links só funcionam com a campanha ativa', 'Campanha em rascunho ou encerrada.', 'Ative ou reabra a campanha.']])}`],
 
-        ['rotinas', '26. Rotina sugerida por papel', `
+        ['rotinas', '27. Rotina sugerida por papel', `
           ${T(['Papel', 'Rotina'], [
             ['Atendimento', 'Montar e enviar a campanha de captação → acompanhar interessados → (ou) cadastrar contribuinte → abrir processo → fazer triagem → convidar o cliente → registrar contratação e aceite → acompanhar documentos pendentes → enviar lembretes → fazer a entrega e notificar.'],
             ['Preparador', 'Abrir o quadro filtrando por si → conferir documentos aceitando/rejeitando → elaborar → salvar resumo → tratar devoluções da revisão → registrar aprovação, transmissão e arquivos → publicar a entrega.'],
@@ -328,7 +347,7 @@ IRPF.Manual = {
             ['Financeiro', 'Faturar → conferir comprovantes → baixar → marcar vencidas como inadimplentes → acompanhar o painel financeiro.'],
             ['Administrador', 'Equipe e papéis → limites de desconto → parâmetros do exercício quando sair a IN → conferir a auditoria quando necessário.']])}`],
 
-        ['faq', '27. Perguntas frequentes', `
+        ['faq', '28. Perguntas frequentes', `
           <h4>O sistema calcula meu imposto?</h4><p>Não. O cálculo é feito no programa da Receita; aqui se registra o resultado.</p>
           <h4>Posso concluir sem o cliente ter pago?</h4><p>A transmissão nunca depende do pagamento. Já a conclusão (etapa 10) exige financeiro quitado, a menos que o coordenador ou o administrador autorize uma exceção justificada.</p>
           <h4>O cliente enviou um documento errado. E agora?</h4><p>Rejeite o documento informando o motivo. O cliente vê o motivo e reenvia.</p>
@@ -349,7 +368,7 @@ IRPF.Manual = {
           <h4>Como funciona o e-mail de redefinição de senha?</h4><p>É um único modelo para todos os usuários do portal e para os clientes, em português, com a identidade da SCONT. O link vale por tempo limitado e só pode ser usado uma vez; se vencer, a pessoa pede outro em “esqueci a senha”.</p>
           <h4>Dá para enviar mensagem por WhatsApp?</h4><p>Ainda não. Está previsto, aguardando a definição do canal pela SCONT.</p>`],
 
-        ['glossario', '28. Glossário', `
+        ['glossario', '29. Glossário', `
           ${T(['Termo', 'Significado'], [
             ['Exercício / ano-calendário', 'Exercício é o ano em que se declara (2027); ano-calendário é o ano dos fatos (2026).'],
             ['e-CAC', 'Centro de Atendimento da Receita; acesso por procuração eletrônica ou pelo gov.br do contribuinte.'],

@@ -689,9 +689,9 @@ CREATE POLICY irpf_lgpd_sel ON public.irpf_consentimentos_lgpd FOR SELECT TO aut
 CREATE POLICY irpf_lgpd_ins ON public.irpf_consentimentos_lgpd FOR INSERT TO authenticated
     WITH CHECK (user_id = auth.uid());
 
--- Auditoria: leitura admin/coordenador; NENHUMA escrita direta
+-- Auditoria: leitura SOMENTE do administrador; NENHUMA escrita direta
 CREATE POLICY irpf_audit_sel ON public.irpf_audit_log FOR SELECT TO authenticated
-    USING (public.irpf_papel() IN ('administrador','coordenador'));
+    USING (public.irpf_papel() = 'administrador');
 
 -- 13. Grants -----------------------------------------------------------
 DO $$

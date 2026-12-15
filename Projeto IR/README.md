@@ -93,3 +93,7 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 ## Captação: procuração do e-CAC e documentos
 - `cliente/procuracao-ecac.html`: passo a passo público (conta gov.br prata/ouro, e-CAC, procuração, aviso de que a SCONT nunca pede senha). Dados do outorgado vêm de `irpf_config.procuracao_outorgado` (Financeiro → Parâmetros).
 - Documentos pela página pública: Edge Function `irpf-captacao-upload` (sem JWT; token de 32 hex do link). Confere assinatura real do arquivo (PDF/JPG/PNG), 10 MB, até 30 por processo, só até a etapa 04; grava em `irpf-documentos` e cria item "Captação — …" no checklist (recebido, não obrigatório). Auditoria `documento_captacao`.
+
+## Quadro com arrastar e Auditoria
+- **Arrastar no Kanban:** o cartão pode ser solto em outra coluna; usa `irpf_mudar_etapa` (mesmas regras: uma etapa por vez, retorno com motivo, exceção auditada para admin/coordenador).
+- **Auditoria** (`js/auditoria.js`, `_sql/schema_irpf_auditoria.sql`): somente administrador (RLS de `irpf_audit_log` e RPCs `irpf_auditoria_buscar`/`irpf_auditoria_usuarios`). Filtros por cliente, usuário, tipo de ação, objeto, período e busca livre; detalhe antes/depois; exportação CSV. A leitura da tabela deixou de ser permitida ao coordenador.
