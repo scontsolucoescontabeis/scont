@@ -222,6 +222,13 @@ IRPF.Manual = {
 
         ['exercicio', '17. Parâmetros do exercício', `
           <p>Em <strong>Financeiro → Parâmetros → aba Exercício</strong> (somente o administrador grava). Configura o exercício selecionado:</p>
+          <h4>Importar a Instrução Normativa (preenchimento automático)</h4>
+          <p>Quando a IN da RFB for publicada, use o cartão <strong>Importar a Instrução Normativa</strong> no topo da aba: envie o PDF (ou TXT), ou cole o texto, e clique em <strong>Analisar</strong>.</p>
+          ${P(['O sistema propõe: referência normativa, prazo de entrega, lotes de restituição, vencimentos das cotas e limites de obrigatoriedade (rendimentos tributáveis, isentos, receita rural, bens e direitos, ganho de capital).',
+            'Abre uma tela de conferência com o <strong>trecho da norma</strong> de onde cada valor saiu. Desmarque o que estiver errado.',
+            'Clique em <strong>Aplicar nos campos</strong>. Isso só preenche o formulário; <strong>nada é gravado</strong> até você clicar em <strong>Salvar exercício</strong>.',
+            'Confira as datas e os valores com a norma, marque “Parâmetros definidos conforme a IN publicada” e salve.'])}
+          ${A('A leitura é automática e depende do texto da norma. Sempre confira os valores. Lotes e cotas aplicados substituem os atuais. Os limiares de alerta da triagem (tributação mínima e dividendos) não vêm da IN e continuam manuais. PDF escaneado (imagem) não é lido: cole o texto.')}
           ${T(['Campo', 'Para que serve'], [
             ['Início e fim da entrega', 'Prazo oficial de entrega das declarações.'], ['Referência normativa', 'Número da Instrução Normativa da RFB que fixou as regras.'],
             ['Situação do exercício', 'Planejado, aberto ou encerrado.'], ['Lotes de restituição', 'Número e data de cada lote (botão “+ Lote”).'],
