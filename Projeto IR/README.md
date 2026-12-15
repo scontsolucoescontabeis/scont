@@ -74,7 +74,7 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 
 - Aba **Pós-entrega** (a partir da etapa 09): situação da malha, restituição (lote e valor), cotas do imposto a pagar e abertura de **retificadora** (novo processo vinculado, original intacto). O cliente lê só o próprio processo; quem grava é a equipe com acesso de edição.
 - Sem SQL novo: as tabelas `irpf_pos_entrega` e `irpf_cotas` já tinham RLS (testes na seção 14).
-- Não implementado: clonar o processo para um novo exercício.
+- **Renovar clientes** (Processos): `irpf_clonar_exercicio` cria processos novos (etapa 01) no exercício de destino a partir de outro exercício, mantendo equipe, prioridade e respostas da triagem (não concluída); não copia documentos, cobranças nem aprovações. SQL: `_sql/schema_irpf_clonagem.sql`.
 
 ## Parâmetros do exercício
 
