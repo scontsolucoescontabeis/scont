@@ -79,3 +79,7 @@ Todos idempotentes. Depois: liberar a ferramenta em Gerenciar Acessos e cadastra
 ## Parâmetros do exercício
 
 - Financeiro → Parâmetros → aba **Exercício** (só o administrador grava): datas de entrega, lotes de restituição, vencimentos das cotas, limiares de alerta, limites de obrigatoriedade (JSON), referência da IN, situação e a marcação “parâmetros definidos”, que remove o aviso “aguardando a IN”. Sem SQL novo; a política de RLS de `irpf_exercicios` já limita a escrita ao administrador.
+
+## Manual do usuário
+
+- Tela **Manual** no menu lateral (js/manual.js): 27 seções com índice, busca e impressão/PDF — papéis, fluxo das 10 etapas e regras de passagem, financeiro, exercício, comunicações, painel, pós-entrega, área do cliente, mensagens de erro, FAQ e glossário. Ao mudar uma regra do módulo, atualize o manual.
