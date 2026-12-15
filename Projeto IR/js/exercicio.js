@@ -40,6 +40,7 @@ Object.assign(IRPF.Financeiro, {
             <label style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" name="parametrizado" ${ex.aguardando_in_rfb ? '' : 'checked'} ${dis}> Parâmetros definidos conforme a IN publicada (remove o aviso “aguardando a IN”)</label>
             ${adm ? '<button class="btn btn-primario" type="submit">Salvar exercício</button>' : ''}</form>`;
         if (!adm) return;
+        if (IRPF.ExercicioIN) IRPF.ExercicioIN.montar(area, ex);
         const nova = (id, chave) => {
             const d = document.createElement('div'); d.className = 'doc'; d.dataset.l = chave;
             d.innerHTML = `<input type="number" min="1" max="12" step="1" aria-label="Número" style="width:80px" data-k><input type="date" aria-label="Data" data-d><button type="button" class="btn btn-mini" data-rm>Remover</button>`;

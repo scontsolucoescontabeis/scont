@@ -36,10 +36,10 @@ IRPF.Campanhas = {
     async formCampanha(c) {
         const ok = await IRPF.dialogo(c ? 'Editar campanha' : 'Nova campanha', `<div class="form-grade">
             ${IRPF.campo('Nome da campanha', 'nome', c?.nome || 'IRPF ' + (IRPF.exercicios.find(x => x.id === IRPF.exercicioId)?.exercicio || ''), { obrigatorio: true, largo: true })}
-            ${IRPF.campo('Assunto do e-mail', 'assunto', c?.assunto || 'A SCONT faz a sua declaração de Imposto de Renda', { obrigatorio: true, largo: true })}
+            ${IRPF.campo('Assunto do e-mail', 'assunto', c?.assunto || 'Sobre a sua declaração de Imposto de Renda', { obrigatorio: true, largo: true })}
             <div class="campo largo"><label for="c_mensagem">Mensagem (use {{nome}} para o nome do destinatário) *</label>
               <textarea id="c_mensagem" name="mensagem" rows="9" required>${IRPF.esc(c?.mensagem || this.MSG_PADRAO)}</textarea></div></div>
-            <p style="font-size:12.5px;color:var(--muted)">O link de resposta, a assinatura e o aviso de descadastro são adicionados automaticamente ao e-mail (formato simples, para chegar na caixa de entrada).</p>`, {
+            <p style="font-size:12.5px;color:var(--muted)">O link de resposta e a assinatura são adicionados automaticamente ao e-mail (formato simples, sem aviso de descadastro, para chegar na caixa de entrada). Evite palavras de venda (“oferta”, “promoção”, “grátis”) e pontos de exclamação.</p>`, {
             aoEnviar: async form => {
                 const f = Object.fromEntries(new FormData(form));
                 const reg = { nome: f.nome.trim(), assunto: f.assunto.trim(), mensagem: f.mensagem.trim() };
@@ -74,7 +74,8 @@ IRPF.Campanhas = {
               <button class="btn" id="btEditCamp">Editar mensagem</button>
               ${camp.status === 'rascunho' ? '<button class="btn btn-primario" id="btAtivar">Ativar campanha</button>' : ''}
               ${camp.status === 'ativa' ? `<button class="btn btn-primario" id="btEnviarCamp" ${pend.length ? '' : 'disabled'}>Enviar e-mails (${pend.length})</button><button class="btn" id="btEncerrar">Encerrar campanha</button>` : ''}
-              ${camp.status === 'encerrada' ? '<button class="btn" id="btReabrir">Reabrir</button>' : ''}</div>
+              ${camp.status === 'encerrada' ? '<button class="btn" id="btReabrir">Reabrir</button>' : ''}
+              <button class="btn btn-perigo" id="btExcluirCamp">Excluir campanha</button></div>
             ${camp.status === 'rascunho' ? '<p style="font-size:12.5px;color:var(--muted);margin:8px 0 0">Os links só funcionam com a campanha <strong>ativa</strong>. Ative antes de enviar.</p>' : ''}
             ${camp.status === 'encerrada' ? '<p style="font-size:12.5px;color:var(--muted);margin:8px 0 0">Campanha encerrada: os links enviados deixam de funcionar.</p>' : ''}</div>
           <div class="cartao"><h3>Destinatários</h3>
@@ -90,6 +91,13 @@ IRPF.Campanhas = {
                 || '<tr><td colspan="5" class="vazio">Lista vazia. Adicione destinatários.</td></tr>'}</tbody></table></div></div>`;
         document.getElementById('voltarCamp').onclick = () => { this.atual = null; this.render(this.alvo); };
         document.getElementById('btEditCamp').onclick = () => this.formCampanha(camp);
+        document.getElementById('btExcluirCamp').onclick = async () => {
+            const env = dest.filter(x => x.status_envio === 'enviado').length;
+            if (!await IRPF.confirmar(`Excluir a campanha "${camp.nome}" e a lista de ${dest.length} destinatário(s)?` + (env ? ` ${env} e-mail(s) já foram enviados e os links deixarão de funcionar.` : '') + ' Processos já criados pelos interessados são mantidos. Não pode ser desfeito.', 'Excluir')) return;
+            const { error } = await IRPF.sb.from('irpf_campanhas').delete().eq('id', camp.id);
+            if (error) return IRPF.falha(error);
+            IRPF.avisar('Campanha excluída.'); this.atual = null; this.render(this.alvo);
+        };
         const mudar = async (status, msg) => { const { error } = await IRPF.sb.from('irpf_campanhas').update({ status }).eq('id', camp.id); if (error) return IRPF.falha(error); IRPF.avisar(msg); this.detalhe(); };
         document.getElementById('btAtivar')?.addEventListener('click', () => mudar('ativa', 'Campanha ativa.'));
         document.getElementById('btReabrir')?.addEventListener('click', () => mudar('ativa', 'Campanha reaberta.'));
@@ -163,14 +171,15 @@ IRPF.Campanhas = {
     // E-mail enxuto, em tom de mensagem pessoal: sem logo, sem botão colorido, sem imagens e com o link em texto simples.
     // Isso reduz a chance de o Gmail classificar como "Promoções" (a entrega em si depende também da autenticação do domínio).
     corpoEmail(camp, d) {
+        // Mensagem pessoal: sem "descadastro/receber mensagens" (o Gmail associa a inscrição/newsletter),
+        // sem URL longa à mostra (o link vai no texto) e sem imagens, botões ou formatação de marketing.
         const link = this.linkPublico(d.token), primeiro = d.nome.split(' ')[0], re = /\{\{\s*nome\s*\}\}/gi;
         const texto = IRPF.esc(camp.mensagem).replace(re, IRPF.esc(primeiro)).replace(/\n/g, '<br>');
         const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#222;line-height:1.55">${texto}<br><br>
-          Para responder, acesse: <a href="${link}">${link}</a><br><br>
-          Atenciosamente,<br>Equipe SCONT Soluções Contábeis<br><br>
-          <span style="font-size:12px;color:#666">Se não quiser mais receber mensagens sobre este assunto, acesse o link acima e informe que não tem interesse.</span></div>`;
-        const text = camp.mensagem.replace(re, primeiro) + '\n\nPara responder, acesse: ' + link
-            + '\n\nAtenciosamente,\nEquipe SCONT Soluções Contábeis\n\nSe não quiser mais receber mensagens sobre este assunto, acesse o link e informe que não tem interesse.';
+          Para nos responder, <a href="${link}">acesse este link</a>. Se não for do seu interesse, é só informar na mesma página.<br><br>
+          Atenciosamente,<br>Equipe SCONT Soluções Contábeis</div>`;
+        const text = camp.mensagem.replace(re, primeiro) + '\n\nPara nos responder, acesse: ' + link
+            + '\nSe não for do seu interesse, é só informar na mesma página.\n\nAtenciosamente,\nEquipe SCONT Soluções Contábeis';
         return { html, text };
     },
 

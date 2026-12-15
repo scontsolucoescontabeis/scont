@@ -73,6 +73,10 @@ CREATE POLICY irpf_camp_dest_all ON public.irpf_campanha_destinatarios FOR ALL T
 -- O público (anon) não tem nenhum acesso direto às tabelas (o Supabase concede por padrão).
 REVOKE ALL ON public.irpf_campanhas, public.irpf_campanha_destinatarios FROM anon;
 
+-- A equipe de captação pode excluir campanhas e destinatários (a RLS limita aos 3 papéis).
+-- (schema_irpf.sql revoga DELETE das irpf_* para 'authenticated'; aqui reabrimos só estas duas.)
+GRANT DELETE ON public.irpf_campanhas, public.irpf_campanha_destinatarios TO authenticated;
+
 -- 3. Funções públicas (token) --------------------------------------------
 -- Dados mínimos para montar a página pública. Só para campanha ativa e e-mail já enviado.
 CREATE OR REPLACE FUNCTION public.irpf_captacao_obter(p_token TEXT)

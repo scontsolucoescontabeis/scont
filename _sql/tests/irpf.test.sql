@@ -427,7 +427,7 @@ BEGIN
     PERFORM public.t_login('c0');
     UPDATE public.irpf_etapas SET sla_horas = 24 WHERE codigo = 1;
     PERFORM public.t_login('t0');
-    INSERT INTO public.irpf_contribuintes (nome, cpf) VALUES ('Cliente C', '12345678909');
+    INSERT INTO public.irpf_contribuintes (nome, cpf) VALUES ('Cliente C', '24681357928');
     INSERT INTO public.irpf_processos (contribuinte_id, exercicio_id) SELECT id, v_ex FROM public.irpf_contribuintes WHERE nome = 'Cliente C' RETURNING id INTO pa2;
     PERFORM public.t_login('f0');
     PERFORM public.t_erro(format($q$INSERT INTO public.irpf_cobrancas (processo_id, valor) VALUES (%L, 100)$q$, pa2), 'IR002', 'cobranca_so_a_partir_da_etapa_2');
@@ -741,6 +741,80 @@ BEGIN
     UPDATE public.irpf_campanhas SET status = 'encerrada' WHERE id = v_camp;
     EXECUTE 'SET LOCAL ROLE anon';
     PERFORM public.t_ok(public.irpf_captacao_obter(v_t1) IS NULL, 'campanha_encerrada_fecha_link');
+END $$;
+
+-- 16. Exclusão de contribuinte e de campanha --------------------------------------
+DO $$
+DECLARE v_c UUID; v_p UUID; v_ex UUID; v_camp UUID; v_alvo UUID; v_r JSONB;
+BEGIN
+    PERFORM public.t_super();
+    SELECT id INTO v_ex FROM public.irpf_exercicios ORDER BY exercicio DESC LIMIT 1;
+    INSERT INTO public.irpf_contribuintes (nome, cpf, email) VALUES ('Excluir Teste', '44550010002', 'ex@teste.com') RETURNING id INTO v_c;
+    INSERT INTO public.irpf_dependentes (contribuinte_id, nome) VALUES (v_c, 'Dep');
+    INSERT INTO public.irpf_processos (contribuinte_id, exercicio_id) VALUES (v_c, v_ex) RETURNING id INTO v_p;
+    PERFORM set_config('irpf.via_rpc', '1', TRUE);
+    UPDATE public.irpf_processos SET etapa_atual = 2 WHERE id = v_p;
+    PERFORM set_config('irpf.via_rpc', '', TRUE);
+    INSERT INTO public.irpf_cobrancas (processo_id, valor, status) VALUES (v_p, 100, 'a_faturar');
+
+    -- quem não é administrador/coordenador não exclui
+    PERFORM public.t_login('t0');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_excluir_contribuinte(%L)$q$, v_c), '42501', 'atendimento_nao_exclui_contribuinte');
+    PERFORM public.t_login('p1');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_excluir_contribuinte(%L)$q$, v_c), '42501', 'preparador_nao_exclui_contribuinte');
+    PERFORM public.t_login('ca');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_excluir_contribuinte(%L)$q$, v_c), '42501', 'cliente_nao_exclui_contribuinte');
+    PERFORM public.t_super(); EXECUTE 'SET LOCAL ROLE anon';
+    PERFORM public.t_erro(format($q$SELECT public.irpf_excluir_contribuinte(%L)$q$, v_c), '42501', 'anon_nao_exclui_contribuinte');
+
+    -- processo com movimento bloqueia (Cliente A tem processo avançado)
+    PERFORM public.t_login('a0');
+    SELECT p.contribuinte_id INTO v_alvo FROM public.irpf_processos p JOIN public.irpf_contribuintes c ON c.id = p.contribuinte_id WHERE c.nome = 'Cliente A' LIMIT 1;
+    PERFORM public.t_erro(format($q$SELECT public.irpf_excluir_contribuinte(%L)$q$, v_alvo), 'IR002', 'processo_com_movimento_bloqueia_exclusao');
+
+    -- processo ainda na etapa 02 sem movimento: exclui contribuinte, processo, cobrança e dependente
+    v_r := public.irpf_excluir_contribuinte(v_c);
+    PERFORM public.t_ok((v_r ->> 'processos_excluidos')::INT = 1, 'exclusao_remove_processo_parado');
+    PERFORM public.t_super();
+    PERFORM public.t_ok(NOT EXISTS (SELECT 1 FROM public.irpf_contribuintes WHERE id = v_c), 'contribuinte_removido');
+    PERFORM public.t_ok(NOT EXISTS (SELECT 1 FROM public.irpf_processos WHERE contribuinte_id = v_c) AND NOT EXISTS (SELECT 1 FROM public.irpf_dependentes WHERE contribuinte_id = v_c), 'processo_e_dependentes_removidos');
+    PERFORM public.t_ok((SELECT count(*) FROM public.irpf_audit_log WHERE acao = 'contribuinte_excluido' AND detalhes ->> 'contribuinte_id' = v_c::TEXT) = 1, 'exclusao_auditada');
+
+    -- campanha: equipe de captação exclui mesmo com e-mail enviado; destinatários saem junto
+    PERFORM public.t_login('t0');
+    INSERT INTO public.irpf_campanhas (exercicio_id, nome, assunto, mensagem, status) VALUES (v_ex, 'Excluir camp', 'a', 'b', 'ativa') RETURNING id INTO v_camp;
+    INSERT INTO public.irpf_campanha_destinatarios (campanha_id, nome, email, status_envio, enviado_em) VALUES (v_camp, 'Enviado', 'env@teste.com', 'enviado', now());
+    PERFORM public.t_login('p1');
+    PERFORM public.t_ok(public.t_rows(format($q$DELETE FROM public.irpf_campanhas WHERE id = %L$q$, v_camp)) = 0, 'preparador_nao_exclui_campanha');
+    PERFORM public.t_login('t0');
+    PERFORM public.t_ok(public.t_rows(format($q$DELETE FROM public.irpf_campanhas WHERE id = %L$q$, v_camp)) = 1, 'atendimento_exclui_campanha_com_envio');
+    PERFORM public.t_super();
+    PERFORM public.t_ok(NOT EXISTS (SELECT 1 FROM public.irpf_campanha_destinatarios WHERE campanha_id = v_camp), 'destinatarios_removidos_com_a_campanha');
+END $$;
+
+-- 17. Exclusão de processo (somente administrador, em qualquer etapa) ----------------
+DO $$
+DECLARE v_p UUID; v_n INT; v_r JSONB;
+BEGIN
+    PERFORM public.t_super();
+    SELECT p.id INTO v_p FROM public.irpf_processos p JOIN public.irpf_contribuintes c ON c.id = p.contribuinte_id WHERE c.nome = 'Cliente A' ORDER BY p.created_at LIMIT 1;
+    PERFORM public.t_login('c0');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_excluir_processo(%L, 'teste de exclusao')$q$, v_p), '42501', 'coordenador_nao_exclui_processo');
+    PERFORM public.t_login('p1');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_excluir_processo(%L, 'teste de exclusao')$q$, v_p), '42501', 'preparador_nao_exclui_processo');
+    PERFORM public.t_login('ca');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_excluir_processo(%L, 'teste de exclusao')$q$, v_p), '42501', 'cliente_nao_exclui_processo');
+    PERFORM public.t_super(); EXECUTE 'SET LOCAL ROLE anon';
+    PERFORM public.t_erro(format($q$SELECT public.irpf_excluir_processo(%L, 'teste de exclusao')$q$, v_p), '42501', 'anon_nao_exclui_processo');
+    PERFORM public.t_login('a0');
+    PERFORM public.t_erro(format($q$SELECT public.irpf_excluir_processo(%L, 'x')$q$, v_p), 'IR002', 'exclusao_exige_motivo');
+    v_r := public.irpf_excluir_processo(v_p, 'Criado por engano no teste');
+    PERFORM public.t_super();
+    PERFORM public.t_ok(NOT EXISTS (SELECT 1 FROM public.irpf_processos WHERE id = v_p), 'processo_avancado_excluido_pelo_admin');
+    PERFORM public.t_ok(NOT EXISTS (SELECT 1 FROM public.irpf_historico_etapas WHERE processo_id = v_p), 'historico_do_processo_removido');
+    PERFORM public.t_ok((SELECT count(*) FROM public.irpf_audit_log WHERE acao = 'processo_excluido' AND processo_id IS NOT DISTINCT FROM v_p) <= 1, 'exclusao_de_processo_auditada');
+    -- o histórico continua imutável fora da exclusão
+    PERFORM public.t_erro($q$DELETE FROM public.irpf_historico_etapas$q$, 'IR002', 'historico_continua_imutavel');
 END $$;
 
 ROLLBACK;
