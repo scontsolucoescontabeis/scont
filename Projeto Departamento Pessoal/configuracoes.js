@@ -420,6 +420,7 @@ async function carregarEmpregados() {
         _inicializarSeletorCampos();
         _atualizarFiltroEmpresasEmp();
         renderizarTabelaEmpregados();
+        _atualizarSituacaoJornada(_todosEmpregados);
     } catch (erro) { mostrarMensagem('Erro', 'Erro ao carregar empregados.'); }
 }
 
@@ -3196,9 +3197,7 @@ async function carregarJornadaInfo() {
             (a.nome_empregado || '').localeCompare(b.nome_empregado || '', 'pt-BR')
         );
         _todaJornadaInfo = _filtrarPorEscopo(agrupados);
-        _jornadaInfoFiltrada = [..._todaJornadaInfo];
-        _paginaJornadaInfo = 1;
-        renderizarTabelaJornadaInfo();
+        filtrarJornadaInfo();
     } catch (erro) { mostrarStatus('statusJornadaInfo', 'Erro ao carregar informações de jornada de trabalho.', 'error'); }
 }
 
@@ -3240,19 +3239,181 @@ function _agruparJornadaPorEmpregado(linhas) {
     return [...porEmpregado.values()];
 }
 
+// ── Jornada: situação do empregado, classificação e filtro por coluna ──
+
+const _SEM_CADASTRO = 'Sem cadastro';
+const _SITUACOES_JORNADA = [..._TODAS_SITUACOES, _SEM_CADASTRO];
+let _situacoesJornada = new Set(_SITUACOES_JORNADA);
+let _situacaoPorEmpregado = null; // null até a lista de empregados carregar
+let _filtrosColunaJornada = {};   // { coluna: { selecionados: Set<string> } }
+let _ordemJornada = null;         // { col, dir: 1 | -1 }
+
+const _COLS_JORNADA = [
+    ['codigo_empresa', 'Cód. Empresa'], ['nome_empresa', 'Empresa'],
+    ['codigo_empregado', 'Cód. Empregado'], ['nome_empregado', 'Empregado'],
+    ['situacao', 'Situação'],
+    ['segunda', 'Segunda'], ['terca', 'Terça'], ['quarta', 'Quarta'], ['quinta', 'Quinta'],
+    ['sexta', 'Sexta'], ['sabado', 'Sábado'], ['domingo', 'Domingo']
+];
+
+// Os códigos vêm de importações diferentes (PDF x planilha): ignora zeros à esquerda.
+function _chaveEmpregadoJornada(codigoEmpresa, codigoEmpregado) {
+    const limpar = v => String(v ?? '').trim().replace(/^0+(?=\d)/, '');
+    return `${limpar(codigoEmpresa)}|${limpar(codigoEmpregado)}`;
+}
+
+function _situacaoJornada(j) {
+    if (!_situacaoPorEmpregado) return '';
+    return _situacaoPorEmpregado.get(_chaveEmpregadoJornada(j.codigo_empresa, j.codigo_empregado)) || _SEM_CADASTRO;
+}
+
+function _atualizarSituacaoJornada(empregados) {
+    _situacaoPorEmpregado = new Map(empregados.map(e =>
+        [_chaveEmpregadoJornada(e.codigo_empresa, e.codigo_empregado), e.situacao]));
+    if (_todaJornadaInfo.length) filtrarJornadaInfo(); // senão mantém o "Carregando..."
+}
+
+function _valorColunaJornada(j, col) {
+    if (col === 'situacao') return _situacaoJornada(j);
+    if (_DIAS_SEMANA_ORDEM.includes(col)) return j.dias[col] ? _fmtHorarioDia(j.dias[col]) : '';
+    return j[col] || '';
+}
+
+function _passaFiltrosJornada(j, texto, colExcluida) {
+    if (texto && !['codigo_empresa', 'nome_empresa', 'codigo_empregado', 'nome_empregado']
+        .some(c => String(j[c] || '').toLowerCase().includes(texto))) return false;
+
+    if (_situacaoPorEmpregado && _situacoesJornada.size < _SITUACOES_JORNADA.length
+        && !_situacoesJornada.has(_situacaoJornada(j))) return false;
+
+    return Object.entries(_filtrosColunaJornada).every(([col, filtro]) =>
+        col === colExcluida || filtro.selecionados.has(_chaveValorColuna(_valorColunaJornada(j, col))));
+}
+
+function _textoBuscaJornada() {
+    return (document.getElementById('filtroJornadaTexto')?.value || '').toLowerCase().trim();
+}
+
 function filtrarJornadaInfo() {
-    const texto = (document.getElementById('filtroJornadaTexto')?.value || '').toLowerCase().trim();
-    _jornadaInfoFiltrada = _todaJornadaInfo.filter(j => {
-        if (!texto) return true;
-        return (
-            (j.codigo_empresa || '').toLowerCase().includes(texto) ||
-            (j.nome_empresa || '').toLowerCase().includes(texto) ||
-            (j.codigo_empregado || '').toLowerCase().includes(texto) ||
-            (j.nome_empregado || '').toLowerCase().includes(texto)
-        );
-    });
+    const texto = _textoBuscaJornada();
+    _jornadaInfoFiltrada = _todaJornadaInfo.filter(j => _passaFiltrosJornada(j, texto, null));
+    if (_ordemJornada) {
+        const { col, dir } = _ordemJornada;
+        _jornadaInfoFiltrada.sort((a, b) => {
+            const va = String(_valorColunaJornada(a, col));
+            const vb = String(_valorColunaJornada(b, col));
+            if (!va || !vb) return va ? -1 : vb ? 1 : 0; // vazios sempre no fim
+            return dir * va.localeCompare(vb, 'pt-BR', { numeric: true });
+        });
+    }
     _paginaJornadaInfo = 1;
     renderizarTabelaJornadaInfo();
+}
+
+function toggleSituacaoJornada() {
+    _situacoesJornada = new Set(
+        [...document.querySelectorAll('#filtroSituacaoJornada input[type=checkbox]:checked')].map(cb => cb.value)
+    );
+    filtrarJornadaInfo();
+}
+
+function selecionarTodasSituacoesJornada(marcar) {
+    document.querySelectorAll('#filtroSituacaoJornada input[type=checkbox]').forEach(cb => cb.checked = marcar);
+    toggleSituacaoJornada();
+}
+
+function limparFiltrosJornada() {
+    _filtrosColunaJornada = {};
+    _ordemJornada = null;
+    document.getElementById('filtroJornadaTexto').value = '';
+    selecionarTodasSituacoesJornada(true);
+}
+
+function _renderizarCabecalhoJornada() {
+    const thead = document.getElementById('jornadaInfoThead');
+    const ths = _COLS_JORNADA.map(([col, titulo]) => {
+        const ordenada = _ordemJornada?.col === col;
+        const ativo = (ordenada || _filtrosColunaJornada[col]) ? ' filtro-col-ativo' : '';
+        const seta = ordenada ? (_ordemJornada.dir === 1 ? '↑ ' : '↓ ') : '';
+        return `<th>
+            <span style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <span>${titulo}</span>
+                <span class="filtro-col-icone${ativo}" onclick="abrirFiltroColunaJornada(event, '${col}')" title="Classificar e filtrar ${titulo}">${seta}▾</span>
+            </span>
+        </th>`;
+    }).join('');
+    thead.innerHTML = `<tr>${ths}<th>Ações</th></tr>`;
+}
+
+function abrirFiltroColunaJornada(ev, col) {
+    ev.stopPropagation();
+    _fecharFiltroColunaDropdown();
+
+    const rect = ev.currentTarget.getBoundingClientRect();
+    const texto = _textoBuscaJornada();
+    const linhas = _todaJornadaInfo
+        .filter(j => _passaFiltrosJornada(j, texto, col))
+        .map(j => ({ [col]: _valorColunaJornada(j, col) }));
+
+    const ehDia = _DIAS_SEMANA_ORDEM.includes(col);
+    const botao = 'padding:5px 8px;border:1px solid #C0C0C0;border-radius:5px;background:white;cursor:pointer;font-size:11px;';
+
+    const painel = document.createElement('div');
+    painel.id = 'filtroColunaDropdown';
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - 280));
+    const top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 408));
+    painel.style.cssText = `position:fixed;top:${top}px;left:${left}px;width:260px;max-height:400px;background:white;border:1px solid #C0C0C0;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,0.25);z-index:100000;display:flex;flex-direction:column;font-size:12px;`;
+    painel.innerHTML = `
+        <div style="padding:8px;border-bottom:1px solid #EEE;display:flex;gap:6px;">
+            <button type="button" onclick="_ordenarJornada('${col}', 1)" style="flex:1;${botao}">↑ ${ehDia ? 'Mais cedo' : 'A → Z'}</button>
+            <button type="button" onclick="_ordenarJornada('${col}', -1)" style="flex:1;${botao}">↓ ${ehDia ? 'Mais tarde' : 'Z → A'}</button>
+        </div>
+        <div style="padding:8px;border-bottom:1px solid #EEE;">
+            <input type="text" id="buscaFiltroColuna" placeholder="Buscar..." oninput="_buscarFiltroColunaLista()" style="width:100%;padding:5px 7px;border:1px solid #DEE2E6;border-radius:5px;font-size:12px;box-sizing:border-box;">
+        </div>
+        <div style="padding:6px 8px;border-bottom:1px solid #EEE;">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+                <input type="checkbox" id="filtroColunaSelecionarTudo" checked onchange="_toggleSelecionarTudoFiltroColuna(this.checked)"> Selecionar tudo
+            </label>
+        </div>
+        <div id="filtroColunaLista" style="flex:1;min-height:0;overflow-y:auto;padding:6px 8px;display:flex;flex-direction:column;gap:2px;"></div>
+        <div style="padding:8px;border-top:1px solid #EEE;display:flex;justify-content:space-between;gap:8px;">
+            <button type="button" onclick="_limparFiltroColunaJornada('${col}')" style="${botao}">Limpar filtro</button>
+            <button type="button" onclick="_aplicarFiltroColunaJornada('${col}')" style="padding:5px 14px;border:none;border-radius:5px;background:#8B3A3A;color:white;cursor:pointer;font-size:11px;font-weight:600;">OK</button>
+        </div>
+    `;
+    document.body.appendChild(painel);
+
+    _renderizarFiltroColunaValores(col, painel.querySelector('#filtroColunaLista'), linhas, _filtrosColunaJornada[col]);
+    _atualizarSelecionarTudoFiltroColuna();
+
+    setTimeout(() => document.addEventListener('mousedown', _cliqueForaFiltroColuna), 0);
+}
+
+function _ordenarJornada(col, dir) {
+    _ordemJornada = { col, dir };
+    _fecharFiltroColunaDropdown();
+    filtrarJornadaInfo();
+}
+
+function _limparFiltroColunaJornada(col) {
+    delete _filtrosColunaJornada[col];
+    if (_ordemJornada?.col === col) _ordemJornada = null;
+    _fecharFiltroColunaDropdown();
+    filtrarJornadaInfo();
+}
+
+function _aplicarFiltroColunaJornada(col) {
+    const folhas = [...document.querySelectorAll('#filtroColunaLista .filtro-col-check')];
+    const selecionados = new Set(folhas.filter(cb => cb.checked).map(cb => cb.value));
+    const todos = new Set(_todaJornadaInfo.map(j => _chaveValorColuna(_valorColunaJornada(j, col))));
+
+    // Marcar todos os valores existentes equivale a não filtrar.
+    if ([...todos].every(v => selecionados.has(v))) delete _filtrosColunaJornada[col];
+    else _filtrosColunaJornada[col] = { selecionados };
+
+    _fecharFiltroColunaDropdown();
+    filtrarJornadaInfo();
 }
 
 function _fmtHorarioDia(dia) {
@@ -3268,9 +3429,10 @@ function renderizarTabelaJornadaInfo() {
     const paginacao = document.getElementById('paginacaoJornadaInfo');
     const info = document.getElementById('infoJornadaInfo');
     tbody.innerHTML = '';
+    _renderizarCabecalhoJornada();
 
     if (_jornadaInfoFiltrada.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:#95A5A6;padding:20px;">Nenhum empregado encontrado</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="13" style="text-align:center;color:#95A5A6;padding:20px;">Nenhum empregado encontrado</td></tr>';
         paginacao.innerHTML = '';
         if (info) info.textContent = '';
         return;
@@ -3290,6 +3452,7 @@ function renderizarTabelaJornadaInfo() {
             <td>${j.nome_empresa || ''}</td>
             <td>${j.codigo_empregado}</td>
             <td>${j.nome_empregado || ''}</td>
+            <td>${_situacaoJornada(j) || '<span style="color:#C0C0C0;">—</span>'}</td>
             ${_DIAS_SEMANA_ORDEM.map(d => `<td>${_fmtHorarioDia(j.dias[d])}</td>`).join('')}
             <td><button type="button" onclick="abrirModalEditarJornada('${j.codigo_empresa}','${j.codigo_empregado}')" style="padding:6px 10px;border:1px solid #C0C0C0;border-radius:6px;background:white;cursor:pointer;font-size:12px;">✏️ Editar</button></td>
         </tr>`;

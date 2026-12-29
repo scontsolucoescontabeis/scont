@@ -422,27 +422,30 @@
                         <input type="text" id="filtroJornadaTexto" placeholder="Código/nome da empresa ou do empregado..." oninput="filtrarJornadaInfo()">
                     </div>
                     <div style="flex:0 0 auto;padding-bottom:1px;">
-                        <button type="button" onclick="document.getElementById('filtroJornadaTexto').value='';filtrarJornadaInfo();" style="padding:9px 16px;border:1px solid #C0C0C0;border-radius:6px;background:white;cursor:pointer;font-size:13px;font-weight:600;">✕ Limpar</button>
+                        <button type="button" onclick="limparFiltrosJornada()" style="padding:9px 16px;border:1px solid #C0C0C0;border-radius:6px;background:white;cursor:pointer;font-size:13px;font-weight:600;">✕ Limpar</button>
                     </div>
                     <span id="infoJornadaInfo" style="font-size:12px;color:#7F8C8D;align-self:center;white-space:nowrap;"></span>
+                    <div style="flex-basis:100%;">
+                        <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
+                            <label style="font-weight:600;color:#2C3E50;font-size:13px;">Situação</label>
+                            <button type="button" onclick="selecionarTodasSituacoesJornada(true)" style="padding:3px 8px;border:1px solid #C0C0C0;border-radius:4px;background:white;cursor:pointer;font-size:11px;font-weight:600;">Todas</button>
+                            <button type="button" onclick="selecionarTodasSituacoesJornada(false)" style="padding:3px 8px;border:1px solid #C0C0C0;border-radius:4px;background:white;cursor:pointer;font-size:11px;font-weight:600;">Nenhuma</button>
+                        </div>
+                        <div id="filtroSituacaoJornada" style="border:1px solid #DEE2E6;border-radius:6px;background:white;padding:6px 8px;display:flex;flex-wrap:wrap;gap:4px 16px;">
+                            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Trabalhando" checked onchange="toggleSituacaoJornada()"> Trabalhando</label>
+                            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Demitido" checked onchange="toggleSituacaoJornada()"> Demitido</label>
+                            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Doença período superior a 15 dias" checked onchange="toggleSituacaoJornada()"> Doença período superior a 15 dias</label>
+                            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Aposent. por invalid. exceto acid. trab. e doença profissional" checked onchange="toggleSituacaoJornada()"> Aposent. por invalid. exceto acid. trab. e doença profissional</label>
+                            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Aposent. por invalid. doença profissional" checked onchange="toggleSituacaoJornada()"> Aposent. por invalid. doença profissional</label>
+                            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Novo afast. mesma doença" checked onchange="toggleSituacaoJornada()"> Novo afast. mesma doença</label>
+                            <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Sem cadastro" checked onchange="toggleSituacaoJornada()"> Sem cadastro</label>
+                        </div>
+                    </div>
                 </div>
                 <div class="table-container" style="overflow-x:auto;">
                     <table class="admin-table">
-                        <thead><tr>
-                            <th>Cód. Empresa</th>
-                            <th>Empresa</th>
-                            <th>Cód. Empregado</th>
-                            <th>Empregado</th>
-                            <th>Segunda</th>
-                            <th>Terça</th>
-                            <th>Quarta</th>
-                            <th>Quinta</th>
-                            <th>Sexta</th>
-                            <th>Sábado</th>
-                            <th>Domingo</th>
-                            <th>Ações</th>
-                        </tr></thead>
-                        <tbody id="jornadaInfoTableBody"><tr><td colspan="12" style="text-align: center; color: #95A5A6;">Carregando...</td></tr></tbody>
+                        <thead id="jornadaInfoThead"></thead>
+                        <tbody id="jornadaInfoTableBody"><tr><td colspan="13" style="text-align: center; color: #95A5A6;">Carregando...</td></tr></tbody>
                     </table>
                     <div class="paginacao" id="paginacaoJornadaInfo"></div>
                 </div>
