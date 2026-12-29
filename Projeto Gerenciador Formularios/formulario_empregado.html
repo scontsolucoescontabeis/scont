@@ -811,6 +811,18 @@
                         <div class="document-preview" id="preview_docExameMedico"></div>
                     </div>
                 </div>
+
+                <!-- CATEGORIA: DOCUMENTOS ADICIONAIS -->
+                <div class="documents-section">
+                    <h3>Documentos Adicionais</h3>
+
+                    <div class="document-item">
+                        <label>Documentos adicionais (opcional)</label>
+                        <p style="margin: 6px 0 10px; color: var(--gray-600); font-size: 13px;">Informe uma descrição para cada arquivo. <strong>Não envie resultados de exames médicos.</strong> O exame admissional (ASO) tem campo próprio.</p>
+                        <input type="file" name="docAdicional" accept=".pdf,.jpg,.jpeg,.png" multiple onchange="window.handleFileUpload(event, 'docAdicional')">
+                        <div class="document-preview" id="preview_docAdicional"></div>
+                    </div>
+                </div>
             </section>
 
             <!-- SEÇÃO 6: TERMO DE CONSENTIMENTO LGPD -->
@@ -849,6 +861,7 @@
             <p><strong>Nome do Empregado:</strong> <span id="submissionName">-</span></p>
             <p><strong>Empresa:</strong> <span id="submissionCompany">-</span></p>
             <p>Em breve você receberá um contato de nossa equipe para prosseguir com os próximos passos.</p>
+            <div id="falhasEnvio" hidden style="margin-top: 12px; padding: 12px; background: #FDEDEC; border: 1px solid #E74C3C; border-radius: 6px; color: #922B21;"></div>
         </div>
         <div class="modal-footer">
             <button type="button" id="closeModal" class="btn-modal btn-modal-secondary">Fechar</button>
@@ -1016,8 +1029,15 @@ function gerarCaminhoCompleto(nomeEmpresa, nomeEmpregado, categoria, nomeArquivo
             <div style="display:flex;align-items:center;gap:8px;padding:4px 6px;background:#F0FFF4;border:1px solid #A8D5B5;border-radius:5px;margin-top:4px;font-size:12px;">
                 <span style="color:#27AE60;">✅</span>
                 <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${f.name}">${f.name} <span style="color:#888;">(${(f.size/1024).toFixed(0)} KB)</span></span>
+                ${fieldName === 'docAdicional' ? '<input type="text" class="descricao-adicional" maxlength="40" placeholder="Descrição (obrigatória)" aria-label="Descrição do arquivo" style="flex:1;min-width:0;padding:4px 6px;border:1px solid var(--gray-300);border-radius:4px;font-size:12px;">' : ''}
                 <button type="button" onclick="window.removerArquivo('${fieldName}', ${i})" style="border:none;background:none;color:#E74C3C;cursor:pointer;font-size:14px;padding:0 2px;" title="Remover">✕</button>
             </div>`).join('');
+
+        // valor atribuído por propriedade: aspas e "<" digitados não quebram o HTML
+        preview.querySelectorAll('.descricao-adicional').forEach((input, i) => {
+            input.value = lista[i].descricao || '';
+            input.addEventListener('input', () => { lista[i].descricao = input.value; });
+        });
     }
 
     window.removerArquivo = function(fieldName, index) {
@@ -1432,6 +1452,14 @@ function gerarCaminhoCompleto(nomeEmpresa, nomeEmpregado, categoria, nomeArquivo
             return false;
         }
 
+        const adicionais = uploadedDocuments['docAdicional'] || [];
+        const semDescricao = adicionais.findIndex(f => !sanitizarNomeArquivo(f.descricao || ''));
+        if (semDescricao >= 0) {
+            alert(`Informe a descrição do documento adicional "${adicionais[semDescricao].name}".`);
+            document.querySelectorAll('.descricao-adicional')[semDescricao]?.focus();
+            return false;
+        }
+
         if (!form.elements['consentimentoLGPD'].checked) {
             alert('Por favor, aceite o Termo de Consentimento LGPD.');
             return false;
@@ -1630,8 +1658,11 @@ const { error: empregadoError } = await supabase
                 'docReservista': 'Documentos-de-Identificacao',
                 'docCertidaoFilhos': 'Documentos-Familiares',
                 'docComprovanteResidencia': 'Documentos-Familiares',
-                'docExameMedico': 'Documentos-Medicos'
+                'docExameMedico': 'Documentos-Medicos',
+                'docAdicional': 'Documentos-Adicionais'
             };
+
+            const falhasEnvio = [];
 
             for (let [fieldName, categoria] of Object.entries(documentTypes)) {
                 const arquivos = uploadedDocuments[fieldName];
@@ -1640,7 +1671,10 @@ const { error: empregadoError } = await supabase
                     try {
                         const tempo = formatarDataHora();
                         const sufixo = arquivos.length > 1 ? `_${idx + 1}` : '';
-                        const nomeBase = sanitizarNomeArquivo(formData.nomeCompleto) + '_' + fieldName + sufixo + '_' + tempo.dataHora;
+                        const identificacao = fieldName === 'docAdicional'
+                            ? `${fieldName}_${sanitizarNomeArquivo(arquivos[idx].descricao)}_${idx + 1}`
+                            : fieldName + sufixo;
+                        const nomeBase = sanitizarNomeArquivo(formData.nomeCompleto) + '_' + identificacao + '_' + tempo.dataHora;
 
                         const uploadResult = await uploadArquivo(
                             arquivos[idx],
@@ -1675,6 +1709,7 @@ const { error: empregadoError } = await supabase
                         }
                     } catch (error) {
                         console.error('❌ Erro ao fazer upload de ' + fieldName + '[' + idx + ']:', error.message);
+                        falhasEnvio.push(arquivos[idx].name);
                     }
                 }
             }
@@ -1695,6 +1730,7 @@ const { error: empregadoError } = await supabase
             document.getElementById('submissionId').textContent = empregadoId;
             document.getElementById('submissionName').textContent = formData.nomeCompleto;
             document.getElementById('submissionCompany').textContent = formData.nomeEmpresa;
+            mostrarFalhasEnvio(falhasEnvio);
             window.showModal();
             await window.RascunhoTemp.deleteOnSubmit();
 
@@ -1710,6 +1746,16 @@ const { error: empregadoError } = await supabase
             submitBtn.innerHTML = originalText;
         }
     };
+
+    // ===== ARQUIVOS QUE NÃO SUBIRAM =====
+    // O cadastro já foi salvo; reenviar o formulário esbarraria no CPF duplicado.
+    function mostrarFalhasEnvio(nomes) {
+        const aviso = document.getElementById('falhasEnvio');
+        aviso.hidden = !nomes.length;
+        aviso.textContent = nomes.length
+            ? `Atenção: estes arquivos NÃO foram enviados: ${nomes.join(', ')}. Envie-os à Scont por outro meio. Não é preciso preencher o formulário de novo.`
+            : '';
+    }
 
     // ===== SHOW MODAL =====
     window.showModal = function() {

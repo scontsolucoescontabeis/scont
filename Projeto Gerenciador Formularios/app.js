@@ -1879,7 +1879,8 @@ async function viewDocuments(formId) {
                 base + 'Formulario/',
                 base + 'Documentos-de-Identificacao/',
                 base + 'Documentos-Familiares/',
-                base + 'Documentos-Medicos/'
+                base + 'Documentos-Medicos/',
+                base + 'Documentos-Adicionais/'
             ];
         }
 
