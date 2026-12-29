@@ -3248,7 +3248,7 @@ let _situacaoPorEmpregado = null; // null até a lista de empregados carregar
 let _filtrosColunaJornada = {};   // { coluna: { selecionados: Set<string> } }
 let _ordemJornada = null;         // { col, dir: 1 | -1 }
 
-const _COLS_JORNADA = [
+const _COLS_TABELA_JORNADA = [
     ['codigo_empresa', 'Cód. Empresa'], ['nome_empresa', 'Empresa'],
     ['codigo_empregado', 'Cód. Empregado'], ['nome_empregado', 'Empregado'],
     ['situacao', 'Situação'],
@@ -3331,7 +3331,7 @@ function limparFiltrosJornada() {
 
 function _renderizarCabecalhoJornada() {
     const thead = document.getElementById('jornadaInfoThead');
-    const ths = _COLS_JORNADA.map(([col, titulo]) => {
+    const ths = _COLS_TABELA_JORNADA.map(([col, titulo]) => {
         const ordenada = _ordemJornada?.col === col;
         const ativo = (ordenada || _filtrosColunaJornada[col]) ? ' filtro-col-ativo' : '';
         const seta = ordenada ? (_ordemJornada.dir === 1 ? '↑ ' : '↓ ') : '';
