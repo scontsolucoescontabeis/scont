@@ -1,3 +1,26 @@
+// Mesmas opções do formulário de admissão (padrão do sistema legado)
+const NIVEIS_ESCOLARIDADE = [
+    'Analfabeto',
+    'Ensino Fundamental até 5º Incompleto',
+    'Ensino Fundamental 5º Completo',
+    'Ensino Fundamental 6º ao 9º',
+    'Ensino Fundamental Completo',
+    'Ensino Médio Incompleto',
+    'Ensino Médio Completo',
+    'Superior Incompleto',
+    'Superior Completo',
+    'Pós-Graduação',
+    'Mestrado',
+    'Doutorado',
+    'Ph. D'
+];
+
+// Cadastro antigo (ex.: 2_grau_completo) continua como opção, para não ser apagado ao salvar
+function opcoesEscolaridade(atual) {
+    const niveis = atual && !NIVEIS_ESCOLARIDADE.includes(atual) ? [atual, ...NIVEIS_ESCOLARIDADE] : NIVEIS_ESCOLARIDADE;
+    return niveis.map(v => `<option value="${sanitizeOutput(v)}" ${v === atual ? 'selected' : ''}>${sanitizeOutput(v.replace(/_/g, ' '))}</option>`).join('');
+}
+
 // ===== CONFIGURAÇÃO SUPABASE =====
 // SUPABASE_URL e SUPABASE_KEY são carregados de ../supabase-config.js via index.html
 let supabaseClient;
@@ -1158,7 +1181,7 @@ function createEditForm(form, sociosDoBanco = [], dependentesDoBanco = [], empre
                         <label class="detail-label">Grau de Escolaridade</label>
                         <select id="editGrauEscolaridade" class="filter-select" style="padding: var(--spacing-md);">
                             <option value="">Selecione...</option>
-                            ${['1_grau_incompleto','1_grau_completo','2_grau_incompleto','2_grau_completo','3_grau_incompleto','3_grau_completo'].map(v => `<option value="${v}" ${(form.grau_escolaridade||form.grauEscolaridade) === v ? 'selected' : ''}>${v.replace(/_/g,' ')}</option>`).join('')}
+                            ${opcoesEscolaridade(form.grau_escolaridade || form.grauEscolaridade)}
                         </select>
                     </div>
                     <div class="detail-field">
