@@ -912,6 +912,28 @@ function gerarRelatorioPDFEmpregados() {
     const codsAtivos = [..._empresasSelecionadas].sort();
     const totalEmpresas = document.querySelectorAll('#filtroEmpresaEmp input[type=checkbox]').length;
     const todasMarcadas = _empresasSelecionadas.size === totalEmpresas;
+    const infoEmpresas = _infoEmpresasRelatorioPDF(codsAtivos, todasMarcadas);
+
+    const muitasCols = colsAtivas.length > 8;
+
+    const linhas = _empregadosFiltrados.map(e => {
+        const cells = colsAtivas.map(c => {
+            const v = e[c];
+            let txt;
+            if (_DATE_COLS_EMPREGADOS.has(c)) txt = fmtDate(v);
+            else if (c === 'salario')          txt = fmtSalarioPdf(v);
+            else if (c === 'cpf')              txt = fmtCpfPdf(v);
+            else                               txt = fmt(v);
+            return `<td>${txt || '&nbsp;'}</td>`;
+        }).join('');
+        return `<tr>${cells}</tr>`;
+    }).join('');
+
+    _abrirRelatorioPDF({ titulo: 'Relatório de Empregados', infoEmpresas, total: _empregadosFiltrados.length, headers, linhas, muitasCols });
+}
+
+// Bloco "Empresa(s)" do cabeçalho dos relatórios em PDF.
+function _infoEmpresasRelatorioPDF(codsAtivos, todasMarcadas) {
     let infoEmpresas = '';
     if (todasMarcadas || codsAtivos.length === 0) {
         infoEmpresas = '<span style="color:#555;">Todas as empresas</span>';
@@ -931,28 +953,17 @@ function gerarRelatorioPDFEmpregados() {
         }).join('<br>');
         infoEmpresas = `<div><span style="color:#888;font-size:11px;text-transform:uppercase;letter-spacing:.5px;">Empresas (${codsAtivos.length})</span><br><span style="font-size:12px;line-height:1.8;">${lista}</span></div>`;
     }
+    return infoEmpresas;
+}
 
+// Modelo de impressão compartilhado pelos relatórios (Empregados e Jornada de Trabalho).
+function _abrirRelatorioPDF({ titulo, infoEmpresas, total, headers, linhas, muitasCols }) {
     const dataGeracao = new Date().toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
-    const muitasCols = colsAtivas.length > 8;
-
-    const linhas = _empregadosFiltrados.map(e => {
-        const cells = colsAtivas.map(c => {
-            const v = e[c];
-            let txt;
-            if (_DATE_COLS_EMPREGADOS.has(c)) txt = fmtDate(v);
-            else if (c === 'salario')          txt = fmtSalarioPdf(v);
-            else if (c === 'cpf')              txt = fmtCpfPdf(v);
-            else                               txt = fmt(v);
-            return `<td>${txt || '&nbsp;'}</td>`;
-        }).join('');
-        return `<tr>${cells}</tr>`;
-    }).join('');
-
     const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>Relatório de Empregados — SCONT</title>
+<title>${titulo} — SCONT</title>
 <style>
     * { margin:0; padding:0; box-sizing:border-box; }
     body { font-family: 'Segoe UI', Arial, sans-serif; color: #2C3E50; background: white; }
@@ -1017,14 +1028,14 @@ function gerarRelatorioPDFEmpregados() {
 <div class="report-header">
     <img src="https://scontdf.com.br/wp-content/uploads/elementor/thumbs/LogoScont-peic298y16fua1mv1zkur66kgxw0v6rzhu846yyg3k.png" alt="SCONT">
     <div class="report-header-text">
-        <h1>Relatório de Empregados</h1>
+        <h1>${titulo}</h1>
         <p>SCONT Soluções Contábeis — Gestão de RH</p>
     </div>
 </div>
 
 <div class="empresa-info">
     <div>${infoEmpresas}</div>
-    <div class="data-geracao">Gerado em: <strong>${dataGeracao}</strong><br>${_empregadosFiltrados.length} empregado(s)</div>
+    <div class="data-geracao">Gerado em: <strong>${dataGeracao}</strong><br>${total} empregado(s)</div>
 </div>
 
 <div class="table-wrap">
@@ -3185,6 +3196,7 @@ function _renderizarResumoImportacaoJornada(qtdEmpresas, qtdEmpregados, duplicat
 let _todaJornadaInfo = [];
 let _jornadaInfoFiltrada = [];
 let _paginaJornadaInfo = 1;
+let _empresasJornadaSelecionadas = new Set();
 const _porPaginaJornadaInfo = 50;
 const _DIAS_SEMANA_ORDEM = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo'];
 
@@ -3197,6 +3209,7 @@ async function carregarJornadaInfo() {
             (a.nome_empregado || '').localeCompare(b.nome_empregado || '', 'pt-BR')
         );
         _todaJornadaInfo = _filtrarPorEscopo(agrupados);
+        _atualizarFiltroEmpresasJornada();
         filtrarJornadaInfo();
     } catch (erro) { mostrarStatus('statusJornadaInfo', 'Erro ao carregar informações de jornada de trabalho.', 'error'); }
 }
@@ -3280,6 +3293,8 @@ function _valorColunaJornada(j, col) {
 }
 
 function _passaFiltrosJornada(j, texto, colExcluida) {
+    if (!_empresasJornadaSelecionadas.has(j.codigo_empresa)) return false;
+
     if (texto && !['codigo_empresa', 'nome_empresa', 'codigo_empregado', 'nome_empregado']
         .some(c => String(j[c] || '').toLowerCase().includes(texto))) return false;
 
@@ -3292,6 +3307,62 @@ function _passaFiltrosJornada(j, texto, colExcluida) {
 
 function _textoBuscaJornada() {
     return (document.getElementById('filtroJornadaTexto')?.value || '').toLowerCase().trim();
+}
+
+// Remonta a lista de empresas do filtro. A tela recarrega após editar/importar
+// jornadas, então preserva a seleção atual; se todas estavam marcadas (ou é a
+// primeira carga), empresas novas também entram marcadas.
+function _atualizarFiltroEmpresasJornada() {
+    const container = document.getElementById('filtroEmpresaJornada');
+    if (!container) return;
+    const todasMarcadas = !container.querySelector('input[type=checkbox]:not(:checked)');
+    const nomes = new Map();
+    _todaJornadaInfo.forEach(j => {
+        if (!nomes.get(j.codigo_empresa)) nomes.set(j.codigo_empresa, j.nome_empresa || _nomeEmpresa(j.codigo_empresa));
+    });
+    const codigos = [...nomes.keys()]; // já em ordem numérica (ver carregarJornadaInfo)
+    _empresasJornadaSelecionadas = new Set(codigos.filter(cod => todasMarcadas || _empresasJornadaSelecionadas.has(cod)));
+    container.innerHTML = codigos.map(cod => {
+        const nome = nomes.get(cod);
+        const codEsc = _escHtmlTag(cod);
+        return `<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" value="${codEsc}" ${_empresasJornadaSelecionadas.has(cod) ? 'checked' : ''} onchange="toggleEmpresaJornada(this)"> <strong>${codEsc}</strong>${nome ? ` — ${_escHtmlTag(nome)}` : ''}
+        </label>`;
+    }).join('');
+    filtrarListaEmpresasJornada();
+    _atualizarQtdEmpresasJornada();
+}
+
+function filtrarListaEmpresasJornada() {
+    const busca = (document.getElementById('buscaEmpresaJornada')?.value || '').toLowerCase().trim();
+    document.querySelectorAll('#filtroEmpresaJornada label').forEach(label => {
+        label.style.display = (!busca || label.textContent.toLowerCase().includes(busca)) ? 'flex' : 'none';
+    });
+}
+
+function toggleEmpresaJornada(cb) {
+    if (cb.checked) _empresasJornadaSelecionadas.add(cb.value);
+    else _empresasJornadaSelecionadas.delete(cb.value);
+    _atualizarQtdEmpresasJornada();
+    filtrarJornadaInfo();
+}
+
+function selecionarTodasEmpresasJornada(marcar) {
+    _empresasJornadaSelecionadas = new Set();
+    document.querySelectorAll('#filtroEmpresaJornada input[type=checkbox]').forEach(cb => {
+        cb.checked = marcar;
+        if (marcar) _empresasJornadaSelecionadas.add(cb.value);
+    });
+    _atualizarQtdEmpresasJornada();
+    filtrarJornadaInfo();
+}
+
+function _atualizarQtdEmpresasJornada() {
+    const span = document.getElementById('qtdEmpresasJornada');
+    if (!span) return;
+    const total = document.querySelectorAll('#filtroEmpresaJornada input[type=checkbox]').length;
+    const selecionadas = _empresasJornadaSelecionadas.size;
+    span.textContent = selecionadas === total ? `(todas — ${total})` : `(${selecionadas} de ${total})`;
 }
 
 function filtrarJornadaInfo() {
@@ -3326,6 +3397,9 @@ function limparFiltrosJornada() {
     _filtrosColunaJornada = {};
     _ordemJornada = null;
     document.getElementById('filtroJornadaTexto').value = '';
+    document.getElementById('buscaEmpresaJornada').value = '';
+    filtrarListaEmpresasJornada();
+    selecionarTodasEmpresasJornada(true);
     selecionarTodasSituacoesJornada(true);
 }
 
@@ -3414,6 +3488,31 @@ function _aplicarFiltroColunaJornada(col) {
 
     _fecharFiltroColunaDropdown();
     filtrarJornadaInfo();
+}
+
+// Exportações usam _jornadaInfoFiltrada: todas as páginas do filtro atual, na ordem da tela.
+function _linhasRelatorioJornada() {
+    return _jornadaInfoFiltrada.map(j => _COLS_TABELA_JORNADA.map(([col]) => _valorColunaJornada(j, col)));
+}
+
+function exportarExcelJornada() {
+    if (_jornadaInfoFiltrada.length === 0) { alert('Nenhum empregado no filtro atual.'); return; }
+    const ws = XLSX.utils.aoa_to_sheet([_COLS_TABELA_JORNADA.map(([, titulo]) => titulo), ..._linhasRelatorioJornada()]);
+    ws['!cols'] = [12, 40, 14, 40, 24, 26, 26, 26, 26, 26, 26, 26].map(wch => ({ wch }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Jornada de Trabalho');
+    XLSX.writeFile(wb, 'relatorio_jornada_trabalho.xlsx');
+}
+
+function gerarPDFJornada() {
+    if (_jornadaInfoFiltrada.length === 0) { alert('Nenhum empregado no filtro atual.'); return; }
+    const total = document.querySelectorAll('#filtroEmpresaJornada input[type=checkbox]').length;
+    const busca = document.getElementById('filtroJornadaTexto').value.trim();
+    let infoEmpresas = _infoEmpresasRelatorioPDF([..._empresasJornadaSelecionadas].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })), _empresasJornadaSelecionadas.size === total);
+    if (busca) infoEmpresas += `<div style="font-size:12px;margin-top:6px;">Busca: <strong>${_escHtmlTag(busca)}</strong></div>`;
+    const linhas = _linhasRelatorioJornada()
+        .map(l => `<tr>${l.map(v => `<td>${_escHtmlTag(v) || '—'}</td>`).join('')}</tr>`).join('');
+    _abrirRelatorioPDF({ titulo: 'Relatório de Jornada de Trabalho', infoEmpresas, total: _jornadaInfoFiltrada.length, headers: _COLS_TABELA_JORNADA.map(([, titulo]) => titulo), linhas, muitasCols: true });
 }
 
 function _fmtHorarioDia(dia) {
