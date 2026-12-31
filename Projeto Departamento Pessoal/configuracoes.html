@@ -427,14 +427,6 @@
                         <input type="text" id="buscaEmpresaJornada" placeholder="Buscar empresa..." oninput="filtrarListaEmpresasJornada()" style="width:100%;padding:6px 8px;border:1px solid #DEE2E6;border-radius:6px 6px 0 0;font-size:12px;box-sizing:border-box;border-bottom:none;">
                         <div id="filtroEmpresaJornada" style="max-height:140px;overflow-y:auto;border:1px solid #DEE2E6;border-radius:0 0 6px 6px;background:white;padding:6px 8px;display:flex;flex-direction:column;gap:3px;"></div>
                     </div>
-                    <div class="form-group" style="margin-bottom:0;flex:1;min-width:220px;">
-                        <label>Buscar por Empresa ou Empregado</label>
-                        <input type="text" id="filtroJornadaTexto" placeholder="Código/nome da empresa ou do empregado..." oninput="filtrarJornadaInfo()">
-                    </div>
-                    <div style="flex:0 0 auto;padding-top:24px;">
-                        <button type="button" onclick="limparFiltrosJornada()" style="padding:9px 16px;border:1px solid #C0C0C0;border-radius:6px;background:white;cursor:pointer;font-size:13px;font-weight:600;">✕ Limpar</button>
-                    </div>
-                    <span id="infoJornadaInfo" style="font-size:12px;color:#7F8C8D;padding-top:34px;white-space:nowrap;"></span>
                     <div style="flex-basis:100%;">
                         <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
                             <label style="font-weight:600;color:#2C3E50;font-size:13px;">Situação</label>
@@ -451,6 +443,14 @@
                             <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" value="Sem cadastro" checked onchange="toggleSituacaoJornada()"> Sem cadastro</label>
                         </div>
                     </div>
+                    <div class="form-group" style="margin-bottom:0;flex:1;min-width:220px;">
+                        <label>Buscar por Empresa ou Empregado</label>
+                        <input type="text" id="filtroJornadaTexto" placeholder="Código/nome da empresa ou do empregado..." oninput="filtrarJornadaInfo()">
+                    </div>
+                    <div style="flex:0 0 auto;padding-top:24px;">
+                        <button type="button" onclick="limparFiltrosJornada()" style="padding:9px 16px;border:1px solid #C0C0C0;border-radius:6px;background:white;cursor:pointer;font-size:13px;font-weight:600;">✕ Limpar</button>
+                    </div>
+                    <span id="infoJornadaInfo" style="font-size:12px;color:#7F8C8D;padding-top:34px;white-space:nowrap;"></span>
                 </div>
                 <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px;">
                     <button type="button" class="btn-save" onclick="exportarExcelJornada()" style="padding:6px 16px;font-size:12px;">📥 Exportar Excel</button>
