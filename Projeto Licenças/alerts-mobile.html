@@ -626,6 +626,19 @@
     // Processar TODOS os documentos
     allAlerts = allDocs
       .map(d => {
+        // Dispensada, em emissão ou sem data: não tem prazo, então não vence
+        // (new Date(null) seria 1970). Mesma ordem de situacao() em licencas.js.
+        const semPrazo = d.tipo_operacao === 'dispensada' ? 'Dispensada'
+          : d.tipo_operacao === 'emissao' ? 'Em emissão'
+          : !d.data_validade ? 'Sem validade' : '';
+        if (semPrazo) {
+          return {
+            ...d, semPrazo, diasRestantes: null, tipo: 'normal', icone: '📄',
+            titulo: `${d.tipo} - ${semPrazo}`, vencimento: Infinity,
+            tipo_tabela: d.tipo_tabela || (d.tipo.includes('Licença') ? 'licencas' : 'alvaras')
+          };
+        }
+
         const vencimento = new Date(d.data_validade);
         const diasRestantes = Math.ceil((vencimento - today) / (1000 * 60 * 60 * 24));
         
@@ -666,7 +679,7 @@
           tipo_tabela: d.tipo_tabela || (d.tipo.includes('Licença') ? 'licencas' : 'alvaras')
         };
       })
-      .sort((a, b) => a.vencimento - b.vencimento);
+      .sort((a, b) => a.vencimento === b.vencimento ? 0 : a.vencimento - b.vencimento); // sem prazo no fim
 
     console.log(`📊 ${allAlerts.length} documento(s) carregado(s) (TODOS, sem filtro de data)`);
     renderAlerts();
@@ -719,7 +732,8 @@
   console.log(`📊 Exibindo ${filtered.length} documento(s) para filtro "${currentFilter}"`);
 
   container.innerHTML = filtered.map((alert, index) => {
-    const statusText = alert.diasRestantes < 0 
+    const statusText = alert.semPrazo ? alert.semPrazo
+      : alert.diasRestantes < 0 
       ? `Vencido há ${Math.abs(alert.diasRestantes)} dia(s)`
       : alert.diasRestantes === 0
       ? 'Vence hoje'
@@ -731,7 +745,7 @@
           <div class="alert-icon-mobile">${alert.icone}</div>
           <div class="alert-content-mobile">
             <h3>${alert.titulo}</h3>
-            <p>${alert.estabelecimento} • ${formatDate(alert.data_validade)}</p>
+            <p>${alert.estabelecimento}${alert.semPrazo ? '' : ` • ${formatDate(alert.data_validade)}`}</p>
           </div>
           <div class="alert-toggle">▼</div>
         </div>
