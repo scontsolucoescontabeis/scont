@@ -3975,12 +3975,41 @@ function exportReports(format) {
       return null;
     }
 
-    function showImportPreview(rows, columns, onConfirm) {
+    // Identifica uma licença pelo conteúdo: duas com todos os campos iguais são a mesma
+    // (ignora maiúsculas, espaços nas pontas e vazio x nulo x "Não informado").
+    function chaveLicenca(l) {
+      const n = v => {
+        const t = String(v ?? '').trim().toLowerCase();
+        return t === 'não informado' ? '' : t;
+      };
+      return JSON.stringify([l.empresa_id, l.estabelecimento, l.tipo, l.tipo_operacao, l.numero,
+        l.data_emissao, l.data_validade, l.orgao_emissor, l.responsavel, l.observacoes].map(n));
+    }
+
+    // Separa o que é novo do que já está cadastrado (inclusive inativas) ou repetido na planilha.
+    async function separarRepetidas(licencas) {
+      const { data, error } = await buscarTodos(() => supabaseClient.from('licencas').select('*').eq('ativo', true));
+      if (error) throw new Error('não foi possível conferir as licenças já cadastradas');
+      const cadastradas = new Set(data.map(chaveLicenca));
+      const vistas = new Set();
+      const novas = [];
+      let jaCadastradas = 0, repetidasNaPlanilha = 0;
+      for (const l of licencas) {
+        const chave = chaveLicenca(l);
+        if (vistas.has(chave)) { repetidasNaPlanilha++; continue; }
+        vistas.add(chave);
+        if (cadastradas.has(chave)) { jaCadastradas++; continue; }
+        novas.push(l);
+      }
+      return { novas, jaCadastradas, repetidasNaPlanilha };
+    }
+
+    function showImportPreview(rows, columns, avisos, onConfirm) {
       const modal = document.getElementById('recordModal');
       const modalTitle = document.getElementById('modalTitle');
       const modalBody = document.getElementById('modalBody');
 
-      modalTitle.textContent = `Prévia — ${rows.length} registro(s) encontrado(s)`;
+      modalTitle.textContent = `Prévia — ${rows.length} licença(s) nova(s)`;
 
       const preview = rows.slice(0, 10);
       const ths = columns.map(c => `<th>${c}</th>`).join('');
@@ -3988,9 +4017,25 @@ function exportReports(format) {
         `<tr>${columns.map(c => `<td style="font-size:.82rem;padding:6px 10px;border-bottom:1px solid var(--line)">${r[c] ?? '-'}</td>`).join('')}</tr>`
       ).join('');
 
+      const avisosHtml = avisos.length ? `
+        <div style="border:1px solid var(--line);border-left:4px solid var(--warning, #d97706);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:.9rem">
+          ${avisos.map(a => `<div>⚠️ ${a}</div>`).join('')}
+        </div>` : '';
+
+      if (!rows.length) {
+        modalBody.innerHTML = `
+          ${avisosHtml}
+          <p style="margin-bottom:16px">Nenhuma licença nova para importar.</p>
+          <button class="btn btn-soft" onclick="closeModal()">Fechar</button>
+        `;
+        modal.classList.add('active');
+        return;
+      }
+
       modalBody.innerHTML = `
+        ${avisosHtml}
         <p style="color:var(--muted);font-size:.88rem;margin-bottom:12px">
-          Exibindo até 10 de ${rows.length} linha(s). Confirme para importar todos os registros válidos.
+          Exibindo até 10 de ${rows.length} licença(s) nova(s). Só elas serão importadas.
         </p>
         <div style="overflow-x:auto;margin-bottom:16px">
           <table style="width:100%;border-collapse:collapse">
@@ -4023,54 +4068,75 @@ function exportReports(format) {
         if (!rows.length) { showAlert('❌ Planilha vazia ou sem dados', 'error'); return; }
 
         // Lookup de empresas (rh_empresas) para mapear nome → id
-        let empresaMap = {};
-        try {
-          const empresasAtivas = await fetchEmpresasRhAtivas();
-          empresasAtivas.forEach(e => { empresaMap[e.nome_empresa.toLowerCase()] = e.id; });
-        } catch (_) {}
+        const empresaMap = {}, nomeEmpresaPorId = {};
+        (await fetchEmpresasRhAtivas()).forEach(e => {
+          empresaMap[String(e.nome_empresa || '').trim().toLowerCase()] = e.id;
+          nomeEmpresaPorId[e.id] = e.nome_empresa;
+        });
+        if (!Object.keys(empresaMap).length && rows.some(r => String(r['empresa'] || '').trim())) {
+          throw new Error('não foi possível carregar o cadastro de empresas');
+        }
+
+        const licencas = [];
+        let invalidas = 0;
+        for (const r of rows) {
+          const estab = String(r['estabelecimento'] || '').trim();
+          const tipo = String(r['tipo'] || '').trim();
+          if (!estab || !tipo) { invalidas++; continue; }
+
+          const tipoOp = String(r['tipo_operacao'] || '').trim().toLowerCase();
+          const isEmissao = tipoOp === 'emissao';
+          const isDispensada = tipoOp === 'dispensada';
+          const semDatas = isEmissao || isDispensada;
+
+          const nomeEmpresa = String(r['empresa'] || '').trim().toLowerCase();
+          const empresa_id = nomeEmpresa ? (empresaMap[nomeEmpresa] || null) : null;
+
+          licencas.push({
+            empresa_id,
+            estabelecimento: estab,
+            tipo,
+            tipo_operacao: isEmissao ? 'emissao' : (isDispensada ? 'dispensada' : (tipoOp === 'renovacao' ? 'renovacao' : null)),
+            numero: isEmissao ? 'PENDENTE' : (isDispensada ? 'DISPENSADA' : (String(r['numero'] || '').trim() || null)),
+            data_emissao: semDatas ? null : (parseDateExcel(r['data_emissao']) || null),
+            data_validade: semDatas ? null : (parseDateExcel(r['data_validade']) || null),
+            orgao_emissor: String(r['orgao_emissor'] || '').trim() || null,
+            responsavel: String(r['responsavel'] || '').trim() || null,
+            observacoes: String(r['observacoes'] || '').trim() || null,
+          });
+        }
+
+        const previa = await separarRepetidas(licencas);
+        const avisos = [];
+        if (previa.jaCadastradas) avisos.push(`${previa.jaCadastradas} licença(s) já cadastrada(s) — serão ignoradas.`);
+        if (previa.repetidasNaPlanilha) avisos.push(`${previa.repetidasNaPlanilha} linha(s) repetida(s) na própria planilha — serão ignoradas.`);
+        if (invalidas) avisos.push(`${invalidas} linha(s) sem estabelecimento ou tipo — serão ignoradas.`);
 
         const cols = ['tipo_operacao','estabelecimento','tipo','numero','data_emissao','data_validade','orgao_emissor','responsavel','observacoes','empresa'];
-        showImportPreview(rows, cols.filter(c => rows[0].hasOwnProperty(c)), async () => {
+        const linhasPrevia = previa.novas.map(l => ({ ...l, empresa: nomeEmpresaPorId[l.empresa_id] }));
+        showImportPreview(linhasPrevia, cols, avisos, async () => {
           let ok = 0, fail = 0;
-          for (const r of rows) {
-            const estab = String(r['estabelecimento'] || '').trim();
-            const tipo = String(r['tipo'] || '').trim();
-            if (!estab || !tipo) { fail++; continue; }
-
-            const tipoOp = String(r['tipo_operacao'] || '').trim().toLowerCase();
-            const isEmissao = tipoOp === 'emissao';
-            const isDispensada = tipoOp === 'dispensada';
-            const semDatas = isEmissao || isDispensada;
-
-            const nomeEmpresa = String(r['empresa'] || '').trim().toLowerCase();
-            const empresa_id = nomeEmpresa ? (empresaMap[nomeEmpresa] || null) : null;
-
-            const row = {
-              empresa_id,
-              estabelecimento: estab,
-              tipo,
-              tipo_operacao: isEmissao ? 'emissao' : (isDispensada ? 'dispensada' : (tipoOp === 'renovacao' ? 'renovacao' : null)),
-              numero: isEmissao ? 'PENDENTE' : (isDispensada ? 'DISPENSADA' : (String(r['numero'] || '').trim() || null)),
-              data_emissao: semDatas ? null : (parseDateExcel(r['data_emissao']) || null),
-              data_validade: semDatas ? null : (parseDateExcel(r['data_validade']) || null),
-              orgao_emissor: String(r['orgao_emissor'] || '').trim() || null,
-              responsavel: String(r['responsavel'] || '').trim() || null,
-              observacoes: String(r['observacoes'] || '').trim() || null,
-            };
-
-            try {
+          try {
+            // Confere de novo: a mesma planilha pode ter sido enviada enquanto a prévia estava aberta
+            const { novas } = await separarRepetidas(licencas);
+            for (const row of novas) {
               const { error } = await supabaseClient.from('licencas').insert([row]);
-              if (error) throw error;
-              ok++;
-            } catch (_) { fail++; }
+              if (error) { console.error('Erro ao importar licença:', row, error); fail++; } else ok++;
+            }
+            const ignoradas = rows.length - ok - fail;
+            showAlert(`${fail ? '⚠️' : '✓'} ${ok} licença(s) importada(s).`
+              + (ignoradas ? ` ${ignoradas} ignorada(s) (repetidas ou incompletas).` : '')
+              + (fail ? ` ${fail} falharam — verifique o console.` : ''), fail ? 'error' : 'success');
+          } catch (err) {
+            console.error('Erro ao importar licenças:', err);
+            showAlert(`❌ Importação interrompida após ${ok} licença(s): ${err.message}`, 'error');
           }
           closeModal();
-          showAlert(`✓ ${ok} licença(s) importada(s). ${fail ? fail + ' falharam — verifique o console.' : ''}`, ok ? 'success' : 'error');
           sincronizarTudo();
         });
       } catch (err) {
         console.error('Erro ao ler Excel de licenças:', err);
-        showAlert('❌ Erro ao ler o arquivo Excel', 'error');
+        showAlert('❌ Erro ao importar o Excel: ' + err.message, 'error');
       }
     }
 
