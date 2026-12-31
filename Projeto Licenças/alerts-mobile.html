@@ -595,13 +595,29 @@
         .subscribe();
     }
 
+    // O Supabase devolve no máximo 1000 linhas por consulta, sem avisar. Busca em
+    // páginas até esgotar; a ordem final por id evita repetir/pular linhas entre páginas.
+    async function buscarTodos(montarConsulta) {
+      const TAM = 1000;
+      const todos = [];
+      for (let de = 0; ; de += TAM) {
+        const { data, error } = await montarConsulta().order('id').range(de, de + TAM - 1);
+        if (error) {
+          console.error('Erro ao buscar registros:', error);
+          return { data: null, error };
+        }
+        todos.push(...(data || []));
+        if (!data || data.length < TAM) return { data: todos, error: null };
+      }
+    }
+
     // CARREGAR ALERTAS
    async function loadAlerts() {
   try {
     console.log('🔔 Carregando alertas...');
     
-    const { data: licencas } = await supabaseClient.from('licencas').select('*').eq('ativo', true).eq('inativa', false);
-    const { data: alvaras } = await supabaseClient.from('alvaras').select('*').eq('ativo', true).eq('inativa', false);
+    const { data: licencas } = await buscarTodos(() => supabaseClient.from('licencas').select('*').eq('ativo', true).eq('inativa', false));
+    const { data: alvaras } = await buscarTodos(() => supabaseClient.from('alvaras').select('*').eq('ativo', true).eq('inativa', false));
 
     const allDocs = [...(licencas || []), ...(alvaras || [])];
     const today = new Date();

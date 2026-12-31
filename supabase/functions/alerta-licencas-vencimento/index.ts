@@ -42,6 +42,20 @@ type Documento = {
     ultimo_alerta_nivel: string | null;
 };
 
+// O Supabase devolve no máximo 1000 linhas por consulta; busca em páginas até esgotar.
+// deno-lint-ignore no-explicit-any
+async function buscarTodos(montarConsulta: () => any): Promise<{ data: any[]; error: { message: string } | null }> {
+    const TAM = 1000;
+    // deno-lint-ignore no-explicit-any
+    const todos: any[] = [];
+    for (let de = 0; ; de += TAM) {
+        const { data, error } = await montarConsulta().order('id').range(de, de + TAM - 1);
+        if (error) return { data: [], error };
+        todos.push(...(data ?? []));
+        if (!data || data.length < TAM) return { data: todos, error: null };
+    }
+}
+
 Deno.serve(async (req) => {
     if (req.method === 'OPTIONS') {
         return new Response('ok', { headers: CORS });
@@ -72,9 +86,9 @@ Deno.serve(async (req) => {
             });
         }
 
-        const { data: empresas, error: empErr } = await adminDb
+        const { data: empresas, error: empErr } = await buscarTodos(() => adminDb
             .from('rh_empresas')
-            .select('id, nome_empresa');
+            .select('id, nome_empresa'));
         if (empErr) throw new Error('Erro ao ler empresas: ' + empErr.message);
         const nomeEmpresaPorId: Record<string, string> = {};
         (empresas ?? []).forEach((e: { id: string; nome_empresa: string }) => { nomeEmpresaPorId[e.id] = e.nome_empresa; });
@@ -83,11 +97,11 @@ Deno.serve(async (req) => {
         let alerted = 0;
 
         for (const tabela of ['licencas', 'alvaras'] as const) {
-            const { data: docs, error: docErr } = await adminDb
+            const { data: docs, error: docErr } = await buscarTodos(() => adminDb
                 .from(tabela)
                 .select('id, empresa_id, estabelecimento, tipo, numero, data_validade, ativo, ultimo_alerta_nivel')
                 .is('deletado_em', null)
-                .eq('inativa', false);
+                .eq('inativa', false));
             if (docErr) throw new Error(`Erro ao ler ${tabela}: ` + docErr.message);
 
             for (const doc of (docs ?? []) as Documento[]) {
