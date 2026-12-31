@@ -639,8 +639,9 @@
           };
         }
 
-        const vencimento = new Date(d.data_validade);
-        const diasRestantes = Math.ceil((vencimento - today) / (1000 * 60 * 60 * 24));
+        const vencimento = lerData(d.data_validade);
+        const hoje = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const diasRestantes = Math.round((vencimento - hoje) / (1000 * 60 * 60 * 24));
         
         let tipo = 'normal';
         let icone = '⏰';
@@ -1110,10 +1111,15 @@
     }
 
     // FUNÇÕES AUXILIARES
+    // 'AAAA-MM-DD' é data local: new Date(texto) leria como UTC e mostraria o dia anterior no Brasil.
+    function lerData(v) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+      return m ? new Date(+m[1], m[2] - 1, +m[3]) : new Date(v);
+    }
+
     function formatDate(dateString) {
       if (!dateString) return '-';
-      const date = new Date(dateString);
-      return date.toLocaleDateString('pt-BR');
+      return lerData(dateString).toLocaleDateString('pt-BR');
     }
 
     function showToast(message, type = 'info') {
