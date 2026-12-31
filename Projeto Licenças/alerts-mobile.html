@@ -544,7 +544,7 @@
       supabaseClient = createClient(window.SUPABASE_URL, window.SUPABASE_KEY);
 
       try {
-        loadConfig();
+        await loadConfig();
         await loadAlerts();
         setupEventListeners();
         setupRealtimeListeners();
@@ -556,13 +556,12 @@
     }
 
     // CARREGAR CONFIGURAÇÃO
-    function loadConfig() {
-      const config = JSON.parse(localStorage.getItem('alertConfig') || '{}');
-      window.appConfig = {
-        alertDays: config.days || 30,
-        alertEmail: config.email || '',
-        alertEnabled: config.enabled !== undefined ? config.enabled : true
-      };
+    // Mesmo prazo definido em Configurações na tela principal (tabela configuracoes_licencas).
+    async function loadConfig() {
+      const { data, error } = await supabaseClient
+        .from('configuracoes_licencas').select('valor').eq('chave', 'dias_alerta').maybeSingle();
+      if (error) console.error('Erro ao carregar configurações:', error);
+      window.appConfig = { alertDays: parseInt(data?.valor, 10) || 30 };
       console.log(`⚙️ Config carregada: ${window.appConfig.alertDays} dias`);
     }
 

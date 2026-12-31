@@ -40,6 +40,7 @@ type Documento = {
     data_validade: string | null;
     ativo: boolean | null;
     ultimo_alerta_nivel: string | null;
+    ultimo_alerta_pendentes: string[] | null;
 };
 
 // O Supabase devolve no máximo 1000 linhas por consulta; busca em páginas até esgotar.
@@ -95,11 +96,12 @@ Deno.serve(async (req) => {
 
         let processed = 0;
         let alerted = 0;
+        let falhas = 0;
 
         for (const tabela of ['licencas', 'alvaras'] as const) {
             const { data: docs, error: docErr } = await buscarTodos(() => adminDb
                 .from(tabela)
-                .select('id, empresa_id, estabelecimento, tipo, numero, data_validade, ativo, ultimo_alerta_nivel')
+                .select('id, empresa_id, estabelecimento, tipo, numero, data_validade, ativo, ultimo_alerta_nivel, ultimo_alerta_pendentes')
                 .is('deletado_em', null)
                 .eq('inativa', false));
             if (docErr) throw new Error(`Erro ao ler ${tabela}: ` + docErr.message);
@@ -111,13 +113,19 @@ Deno.serve(async (req) => {
                 const dias = daysLeft(doc.data_validade);
                 const nivel = nivelAlerta(dias, diasAlerta);
 
-                if (!nivel || nivel === doc.ultimo_alerta_nivel) continue;
+                if (!nivel) continue;
+                // Nível já avisado: só tenta de novo quem ficou sem receber.
+                const destinatarios = nivel === doc.ultimo_alerta_nivel
+                    ? emails.filter(e => doc.ultimo_alerta_pendentes?.includes(e))
+                    : emails;
+                if (!destinatarios.length) continue;
 
                 const empresaNome = doc.empresa_id ? (nomeEmpresaPorId[doc.empresa_id] || '') : '';
 
-                for (const destinatario of emails) {
+                const pendentes: string[] = [];
+                for (const destinatario of destinatarios) {
                     try {
-                        await fetch(`${SUPABASE_URL}/functions/v1/enviar-email`, {
+                        const resp = await fetch(`${SUPABASE_URL}/functions/v1/enviar-email`, {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -139,14 +147,21 @@ Deno.serve(async (req) => {
                                 },
                             }),
                         });
+                        const corpo = await resp.json().catch(() => null);
+                        if (!resp.ok || !corpo?.ok) throw new Error(corpo?.error || `HTTP ${resp.status}`);
                     } catch (e) {
+                        pendentes.push(destinatario);
                         console.error('Falha ao enviar alerta para', destinatario, e);
                     }
                 }
 
+                falhas += pendentes.length;
+                // Ninguém recebeu: não registra nada, e a próxima execução tenta tudo de novo.
+                if (pendentes.length === destinatarios.length) continue;
+
                 const { error: updErr } = await adminDb
                     .from(tabela)
-                    .update({ ultimo_alerta_nivel: nivel, ultimo_alerta_em: new Date().toISOString() })
+                    .update({ ultimo_alerta_nivel: nivel, ultimo_alerta_em: new Date().toISOString(), ultimo_alerta_pendentes: pendentes.length ? pendentes : null })
                     .eq('id', doc.id);
                 if (updErr) console.error(`Falha ao atualizar ultimo_alerta_nivel em ${tabela}:`, doc.id, updErr.message);
 
@@ -154,7 +169,7 @@ Deno.serve(async (req) => {
             }
         }
 
-        return new Response(JSON.stringify({ ok: true, processed, alerted, destinatarios: emails.length }), {
+        return new Response(JSON.stringify({ ok: falhas === 0, processed, alerted, falhas, destinatarios: emails.length }), {
             headers: { ...CORS, 'Content-Type': 'application/json' },
         });
 

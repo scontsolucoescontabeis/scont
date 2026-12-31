@@ -41,7 +41,7 @@ flowchart TD
   <table class="manual-tabela">
     <thead><tr><th>Tabela</th><th>Colunas-chave</th><th>RLS</th></tr></thead>
     <tbody>
-      <tr><td><code>licencas</code></td><td><code>empresa_id</code> (FK <code>rh_empresas.id</code>, <code>ON DELETE SET NULL</code>, opcional), <code>estabelecimento</code>, <code>tipo</code> (texto, sem FK para o catálogo), <code>numero</code>, <code>data_emissao</code>, <code>data_validade</code>, <code>tipo_operacao</code> (<code>'renovacao'</code>, <code>'emissao'</code>, <code>'dispensada'</code> ou nulo), <code>inativa</code>/<code>inativada_em</code>/<code>inativada_por</code>/<code>motivo_inativacao</code>, <code>ativo</code>/<code>deletado_em</code>/<code>deletado_por</code> (soft delete), <code>ultimo_alerta_nivel</code>/<code>ultimo_alerta_em</code>.</td><td>Qualquer <code>authenticated</code> lê, insere e altera. DELETE exige <code>can_excluir_licencas()</code>.</td></tr>
+      <tr><td><code>licencas</code></td><td><code>empresa_id</code> (FK <code>rh_empresas.id</code>, <code>ON DELETE SET NULL</code>, opcional), <code>estabelecimento</code>, <code>tipo</code> (texto, sem FK para o catálogo), <code>numero</code>, <code>data_emissao</code>, <code>data_validade</code>, <code>tipo_operacao</code> (<code>'renovacao'</code>, <code>'emissao'</code>, <code>'dispensada'</code> ou nulo), <code>inativa</code>/<code>inativada_em</code>/<code>inativada_por</code>/<code>motivo_inativacao</code>, <code>ativo</code>/<code>deletado_em</code>/<code>deletado_por</code> (soft delete), <code>ultimo_alerta_nivel</code>, <code>ultimo_alerta_em</code>, <code>ultimo_alerta_pendentes</code>.</td><td>Qualquer <code>authenticated</code> lê, insere e altera. DELETE exige <code>can_excluir_licencas()</code>.</td></tr>
       <tr><td><code>alvaras</code></td><td>Mesmas colunas, exceto <code>tipo_operacao</code>.</td><td>Igual a <code>licencas</code>.</td></tr>
       <tr><td><code>licencas_historico</code></td><td><code>tabela_origem</code>, <code>registro_id</code>, cópia de estabelecimento, tipo e número, <code>justificativa</code>, <code>usuario</code>, <code>criado_em</code>.</td><td>Só SELECT. A escrita é feita pela função <code>fn_inativar_licenca</code>.</td></tr>
       <tr><td><code>tipos_licenca</code></td><td><code>nome</code> (UNIQUE), <code>ativo</code>.</td><td>SELECT, INSERT e UPDATE para <code>authenticated</code>. Remover é <code>ativo = false</code>.</td></tr>
@@ -157,7 +157,8 @@ sequenceDiagram
     <thead><tr><th>Tabela / Coluna</th><th>Papel</th></tr></thead>
     <tbody>
       <tr><td><code>configuracoes_licencas</code> (chave/valor)</td><td><code>alertas_ativado</code> (<code>'true'</code>/<code>'false'</code>), <code>dias_alerta</code> (inteiro como texto, 30 se ausente) e <code>emails_alerta</code> (separados por vírgula). Lida pela tela e pela Edge Function. Qualquer usuário autenticado pode alterar.</td></tr>
-      <tr><td><code>ultimo_alerta_nivel</code> / <code>ultimo_alerta_em</code>, em <code>licencas</code> e <code>alvaras</code></td><td>Evita repetir o e-mail: só envia quando o nível (<code>'proximo'</code> ou <code>'vencido'</code>) é diferente do último enviado.</td></tr>
+      <tr><td><code>ultimo_alerta_nivel</code> / <code>ultimo_alerta_em</code>, em <code>licencas</code> e <code>alvaras</code></td><td>Evita repetir o e-mail: só envia quando o nível (<code>'proximo'</code> ou <code>'vencido'</code>) é diferente do último enviado. Um trigger <code>BEFORE UPDATE</code> (<code>fn_licencas_zerar_alerta()</code>) limpa as colunas quando <code>data_validade</code> muda, para que a licença renovada volte a ser avisada.</td></tr>
+      <tr><td><code>ultimo_alerta_pendentes</code>, nas mesmas tabelas (lista de textos)</td><td>Destinatários que não receberam o último aviso. A execução seguinte tenta de novo só para eles.</td></tr>
     </tbody>
   </table>
 
@@ -177,30 +178,31 @@ sequenceDiagram
         FN->>DB: SELECT licencas e alvaras nao excluidos e nao inativos, em paginas de 1000
         loop cada documento
             FN->>FN: calcula dias e nivel
-            alt nivel nulo ou igual ao ultimo
+            alt nivel nulo ou ja avisado sem pendentes
                 FN->>FN: pula
-            else nivel novo
+            else nivel novo ou destinatario pendente
                 FN->>MAIL: um POST por destinatario
-                FN->>DB: UPDATE ultimo_alerta_nivel
+                opt ao menos um envio confirmado
+                    FN->>DB: UPDATE ultimo_alerta_nivel e pendentes
+                end
             end
         end
-        FN-->>CRON: 200 com processed, alerted e destinatarios
+        FN-->>CRON: 200 com processed, alerted, falhas e destinatarios
     end
   </pre>
 
   <h3>Decisões de Design / Particularidades</h3>
   <ul>
     <li>O job roda 15 minutos depois do de Certificado Digital, para os dois não dispararem juntos.</li>
-    <li>A função filtra pela coluna <code>inativa</code>, criada em <code>schema_licencas_inativacao.sql</code>. Em um banco novo, rode esse script antes de publicar a função.</li>
+    <li>A função filtra pela coluna <code>inativa</code>, criada em <code>schema_licencas_inativacao.sql</code>. Também lê <code>ultimo_alerta_pendentes</code>, criada em <code>schema_licencas_alertas_renovacao.sql</code>. Em um banco novo, rode os dois scripts antes de publicar a função.</li>
+    <li>Um envio só conta como feito quando <code>enviar-email</code> responde <code>ok: true</code>. Se nenhum destinatário recebeu, nada é gravado e o dia seguinte tenta todos de novo; se só parte recebeu, os demais ficam em <code>ultimo_alerta_pendentes</code>. Com falhas, a resposta traz <code>ok: false</code> e a contagem em <code>falhas</code>; o motivo fica nos logs da função.</li>
+    <li><code>alerts-mobile.html</code> lê <code>dias_alerta</code> da mesma tabela <code>configuracoes_licencas</code>, ao abrir a página.</li>
     <li>Emissão e Dispensada ficam de fora porque não têm <code>data_validade</code>; a função não consulta <code>tipo_operacao</code>.</li>
     <li><code>tipos_licenca.nome</code> é UNIQUE e a remoção é lógica. Adicionar de novo um tipo removido falha; para recuperá-lo, volte <code>ativo</code> para <code>true</code> no banco.</li>
   </ul>
 
   <h3>Dívida Técnica / Pendências</h3>
   <ul>
-    <li><strong>Aviso antecipado perdido após renovação no prazo.</strong> <code>ultimo_alerta_nivel</code> não é limpo quando a licença é renovada. Se ela foi avisada como <code>'proximo'</code> e teve a validade atualizada antes de vencer, no ciclo seguinte o nível volta a ser <code>'proximo'</code>, igual ao gravado, e o e-mail antecipado não sai. Só o de vencida é enviado. Correção sugerida: zerar a coluna quando <code>data_validade</code> mudar.</li>
-    <li><strong>Falha de envio não é repetida.</strong> A função não confere a resposta de <code>enviar-email</code> e grava <code>ultimo_alerta_nivel</code> de qualquer forma. Um e-mail que falhou não é reenviado.</li>
-    <li><strong><code>alerts-mobile.html</code> ignora as Configurações.</strong> Lê o prazo de <code>localStorage</code> (<code>alertConfig</code>), que a tela principal não grava mais; na prática usa 30 dias.</li>
     <li><strong>Cópias antigas na Central de Alertas.</strong> <code>Projeto Central Alertas/alerts-mobile.html</code> e <code>certificado_mobile.html</code> ainda apontam para o projeto Supabase descontinuado (<code>graxaoomeffhsazuzkvg</code>).</li>
     <li><strong>Leitura completa.</strong> Cada mudança recebida pelo Realtime relê todas as tabelas. Funciona bem com o volume atual, na casa de 1.400 licenças; se crescer muito, aplicar só a linha alterada.</li>
   </ul>
